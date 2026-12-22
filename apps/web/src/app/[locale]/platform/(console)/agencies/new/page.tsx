@@ -188,7 +188,7 @@ export default function PlatformNewAgencyPage() {
               id="timezone"
               value={watch("timezone") ?? ""}
               onValueChange={(v) => setValue("timezone", v, { shouldValidate: true })}
-              options={getTimezones().map((tz) => ({ value: tz, label: tz }))}
+              options={getTimezones(watch("timezone")).map((tz) => ({ value: tz, label: tz }))}
               placeholder={t("fields.timezone")}
               className="w-full"
             />

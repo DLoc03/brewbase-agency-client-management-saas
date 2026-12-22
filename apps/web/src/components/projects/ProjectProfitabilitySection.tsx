@@ -16,7 +16,15 @@ import type { ProjectProfitability } from "@/lib/time/types";
  * the money block, a Project Manager payload carries hours only —
  * the section never second-guesses permissions.
  */
-export function ProjectProfitabilitySection({ projectId }: { projectId: number }) {
+export function ProjectProfitabilitySection({
+  projectId,
+  refreshKey = 0,
+}: {
+  projectId: number;
+  /** Bumped by the parent after task/expense mutations so the
+   *  aggregate refetches instead of going stale until reload. */
+  refreshKey?: number;
+}) {
   const locale = useLocale();
   const t = useTranslations("Time");
 
@@ -40,7 +48,7 @@ export function ProjectProfitabilitySection({ projectId }: { projectId: number }
 
   useEffect(() => {
     load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
   const money = data?.money;

@@ -38,6 +38,8 @@ class TeamController extends Controller
     public function store(StoreTeamRequest $request): JsonResponse
     {
         $team = Team::create($request->validated());
+        // R3: the lead belongs to the member list from the start.
+        $team->ensureLeadIsMember();
         $team->load(['lead', 'members'])->loadCount('members');
 
         return (new TeamResource($team))->response()->setStatusCode(201);
@@ -60,6 +62,10 @@ class TeamController extends Controller
     public function update(UpdateTeamRequest $request, Team $team): JsonResponse
     {
         $team->update($request->validated());
+        // R3: a newly appointed lead joins the members; this also
+        // heals teams created before the lead was auto-added. A
+        // former lead remains a member.
+        $team->ensureLeadIsMember();
         // FIX-088: load members too — the detail page replaces its
         // state with this response, and a missing members key made
         // the member list render empty after every save.

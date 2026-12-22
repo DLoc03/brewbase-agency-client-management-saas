@@ -21,6 +21,13 @@ use Illuminate\Support\Collection;
  * (reported separately as backlog); pass-through markup counts as
  * project income while the pass-through principal stays out of
  * service profit; profit money stays Owner-only (route permission).
+ *
+ * R4 (2026-12-22): once a pass-through expense is billed, its line
+ * (principal + markup) sits inside the issued invoice total, so
+ * revenue excludes linked pass-through lines entirely and the
+ * markup keeps counting through the separate markup term — the
+ * principal is never revenue and the markup is never counted
+ * twice. Unlinked hand-written lines stay ordinary revenue.
  */
 class BiReport
 {
@@ -118,7 +125,15 @@ class BiReport
         $invoices = Invoice::query()->where('project_id', $projectId)
             ->when($from, fn ($q) => $q->whereBetween('issue_date', [$from->copy()->startOfDay(), $to->copy()->endOfDay()]))
             ->get();
-        $revenue = (float) $invoices->whereIn('status', [Invoice::STATUS_SENT, Invoice::STATUS_PAID])->sum('total');
+        $issued = $invoices->whereIn('status', [Invoice::STATUS_SENT, Invoice::STATUS_PAID]);
+        // R4: linked pass-through lines (principal + markup) are not
+        // service revenue; the markup counts via the markup term
+        // below, so excluding the whole line avoids double counting.
+        $passLines = PassThroughBilling::lineTotalByInvoice($issued);
+        $revenue = (float) $issued->sum(
+            fn (Invoice $i) => (float) $i->total
+                - PassThroughBilling::grossShare($i, $passLines[$i->id] ?? 0.0)
+        );
         $draft = (float) $invoices->where('status', Invoice::STATUS_DRAFT)->sum('total');
 
         $entries = TimeEntry::query()->where('project_id', $projectId)
@@ -134,9 +149,22 @@ class BiReport
         $internal = (float) $expenses->where('kind', ProjectExpense::KIND_INTERNAL)->sum('converted_amount');
         $passThrough = $expenses->where('kind', ProjectExpense::KIND_PASS_THROUGH);
         $passTotal = (float) $passThrough->sum('converted_amount');
-        $markup = (float) $passThrough->sum(
-            fn (ProjectExpense $e) => (float) $e->converted_amount * (float) $e->markup_percent / 100
-        );
+        // Markup billed on a cancelled invoice will never be
+        // collected, so it is not income; unbilled and draft-billed
+        // markup keeps accruing as before. The cancelled lookup is
+        // all-time: cancellation can land outside the period while
+        // the expense was spent inside it.
+        $cancelledItemIds = Invoice::query()->where('project_id', $projectId)
+            ->where('status', Invoice::STATUS_CANCELLED)
+            ->with('items:id,invoice_id')->get()
+            ->flatMap(fn (Invoice $i) => $i->items->pluck('id'))
+            ->flip();
+        $markup = (float) $passThrough
+            ->reject(fn (ProjectExpense $e) => $e->invoice_item_id !== null
+                && $cancelledItemIds->has($e->invoice_item_id))
+            ->sum(
+                fn (ProjectExpense $e) => (float) $e->converted_amount * (float) $e->markup_percent / 100
+            );
 
         $collected = (float) Payment::query()
             ->whereHas('invoice', fn ($q) => $q->where('project_id', $projectId)

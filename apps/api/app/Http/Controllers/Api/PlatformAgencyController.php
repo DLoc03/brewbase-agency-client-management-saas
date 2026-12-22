@@ -17,6 +17,7 @@ use App\Models\PlatformUser;
 use App\Models\Project;
 use App\Models\Role;
 use App\Models\User;
+use App\Support\BaseCurrencyGuard;
 use App\Support\PlatformAudit;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
@@ -79,6 +80,12 @@ class PlatformAgencyController extends Controller
         $agency = $this->findAgency($agencyId);
 
         $validated = $request->validated();
+
+        // Same lock as Workspace Settings: with financial history
+        // (invoices/expenses/snapshotted hours) a base_currency
+        // change is a 422 BASE_CURRENCY_LOCKED before anything —
+        // including the audit row — is written.
+        BaseCurrencyGuard::guard($agency, $validated['base_currency'] ?? null);
         $changes = [];
         foreach ($validated as $field => $value) {
             if ($agency->{$field} !== $value) {

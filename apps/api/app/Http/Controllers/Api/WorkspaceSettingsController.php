@@ -8,6 +8,7 @@ use App\Http\Requests\Settings\UploadLogoRequest;
 use App\Http\Requests\Settings\UploadPaymentQrRequest;
 use App\Models\Agency;
 use App\Support\AgencyLogoStore;
+use App\Support\BaseCurrencyGuard;
 use App\Support\PaymentQrStore;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +36,12 @@ class WorkspaceSettingsController extends Controller
     public function update(UpdateWorkspaceSettingsRequest $request): JsonResponse
     {
         $agency = $this->agency();
+        // Once invoices/expenses/snapshotted hours exist, changing
+        // base_currency would only relabel history: 422
+        // BASE_CURRENCY_LOCKED, and nothing else in the payload is
+        // applied either. Resubmitting the current currency (the
+        // form always sends it) stays allowed.
+        BaseCurrencyGuard::guard($agency, $request->validated('base_currency'));
         $agency->update($request->validated());
 
         return response()->json(['data' => $this->payload($agency)]);

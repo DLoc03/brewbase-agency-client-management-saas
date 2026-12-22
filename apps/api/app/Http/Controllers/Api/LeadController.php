@@ -113,8 +113,12 @@ class LeadController extends Controller
         // Duplicate guard: an existing client with the same email blocks
         // conversion unless explicitly forced. (A lead carries no
         // tax_code, so the contract's tax_code arm cannot match here.)
+        // The match is case-insensitive on both engines, like the
+        // DUPLICATE_LEAD_EMAIL guard in LeadRequest.
         if (! $request->boolean('force') && filled($lead->email)
-            && Client::query()->where('email', $lead->email)->exists()) {
+            && Client::query()
+                ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim($lead->email))])
+                ->exists()) {
             throw new ApiException('DUPLICATE_CLIENT_CANDIDATE', 422, ['field' => 'email']);
         }
 
@@ -137,15 +141,39 @@ class LeadController extends Controller
 
             // The lead's existing contacts move to the client.
             $lead->contacts()->update(['client_id' => $client->id, 'lead_id' => null]);
+            $movedContacts = $client->contacts()->get();
 
-            // Plus a primary contact built from the lead's own fields.
+            // Plus a contact built from the lead's own fields — but
+            // never a duplicate of a moved contact, and never a
+            // second primary:
+            // - a moved contact with the lead's email IS that person,
+            //   so it becomes (the single) primary instead of a copy;
+            // - if a different moved contact is already primary, the
+            //   lead's person is kept as a plain contact;
+            // - otherwise the lead's person becomes the primary.
             if (filled($lead->contact_name) || filled($lead->email) || filled($lead->phone)) {
-                $client->contacts()->create([
-                    'full_name' => $lead->contact_name ?? $lead->name,
-                    'email' => $lead->email,
-                    'phone' => $lead->phone,
-                    'is_primary' => true,
-                ]);
+                $sameEmail = filled($lead->email)
+                    ? $movedContacts->first(fn ($contact) => filled($contact->email)
+                        && mb_strtolower(trim($contact->email)) === mb_strtolower(trim($lead->email)))
+                    : null;
+
+                if ($sameEmail) {
+                    $client->contacts()->whereKeyNot($sameEmail->id)
+                        ->update(['is_primary' => false]);
+                    $sameEmail->update([
+                        'is_primary' => true,
+                        // Fill gaps from the lead, never overwrite
+                        // what the contact already carries.
+                        'phone' => $sameEmail->phone ?: $lead->phone,
+                    ]);
+                } else {
+                    $client->contacts()->create([
+                        'full_name' => $lead->contact_name ?? $lead->name,
+                        'email' => $lead->email,
+                        'phone' => $lead->phone,
+                        'is_primary' => ! $movedContacts->contains('is_primary', true),
+                    ]);
+                }
             }
 
             $lead->update([

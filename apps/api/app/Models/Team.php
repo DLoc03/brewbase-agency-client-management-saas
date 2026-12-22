@@ -30,4 +30,17 @@ class Team extends Model
     {
         return $this->belongsToMany(User::class, 'team_user')->withTimestamps();
     }
+
+    /**
+     * R3: the lead is always one of the members, so member lists,
+     * counts and team visibility include them (the API flags them
+     * `is_lead` for the badge). Called on team create/update; a
+     * former lead stays a member until explicitly removed.
+     */
+    public function ensureLeadIsMember(): void
+    {
+        if ($this->lead_id !== null) {
+            $this->members()->syncWithoutDetaching([$this->lead_id]);
+        }
+    }
 }

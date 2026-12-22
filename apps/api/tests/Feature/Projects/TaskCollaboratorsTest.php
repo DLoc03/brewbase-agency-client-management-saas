@@ -152,6 +152,81 @@ class TaskCollaboratorsTest extends TestCase
             ->assertForbidden();
     }
 
+    // R2: a Project Manager who is only a collaborator of the task
+    // loses the role-based right to act on it — status, checklist,
+    // collaborator management and deletion are 403 — while comment
+    // and time logging stay open. A PM who is not a collaborator
+    // keeps the DEC-027 rights.
+    public function test_pm_collaborator_cannot_act_but_pm_non_collaborator_can(): void
+    {
+        $owner = $this->makeMembershipUser([Role::OWNER]);
+        $assignee = $this->makeMembershipUser([Role::TEAM_MEMBER], $owner->agency_id);
+        $pmCollaborator = $this->makeMembershipUser([Role::PROJECT_MANAGER], $owner->agency_id);
+        $pm = $this->makeMembershipUser([Role::PROJECT_MANAGER], $owner->agency_id);
+        $extra = $this->makeMembershipUser([Role::TEAM_MEMBER], $owner->agency_id);
+        [$project, $task] = $this->fixture($owner, $assignee);
+        $item = $task->checklistItems()->create(['title' => 'Existing step']);
+
+        $this->as($owner)->postJson('/api/v1/tasks/'.$task->id.'/collaborators', ['user_id' => $pmCollaborator->id])
+            ->assertOk();
+
+        // The payload flag agrees with the guard.
+        $this->as($pmCollaborator)->getJson('/api/v1/tasks/'.$task->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_act', false)
+            ->assertJsonPath('data.can_comment', true)
+            ->assertJsonPath('data.is_collaborator', true);
+
+        $this->as($pmCollaborator)->patchJson('/api/v1/tasks/'.$task->id, ['status' => 'in_progress'])
+            ->assertForbidden()
+            ->assertJsonPath('error.code', 'TASK_ACTION_FORBIDDEN');
+        $this->as($pmCollaborator)->postJson('/api/v1/tasks/'.$task->id.'/checklist', ['title' => 'Step'])
+            ->assertForbidden();
+        $this->as($pmCollaborator)->patchJson('/api/v1/tasks/'.$task->id.'/checklist/'.$item->id, ['is_done' => true])
+            ->assertForbidden();
+        $this->as($pmCollaborator)->deleteJson('/api/v1/tasks/'.$task->id.'/checklist/'.$item->id)
+            ->assertForbidden();
+        $this->as($pmCollaborator)->postJson('/api/v1/tasks/'.$task->id.'/collaborators', ['user_id' => $extra->id])
+            ->assertForbidden();
+        $this->as($pmCollaborator)->deleteJson('/api/v1/tasks/'.$task->id.'/collaborators/'.$pmCollaborator->id)
+            ->assertForbidden();
+        $this->as($pmCollaborator)->deleteJson('/api/v1/tasks/'.$task->id)
+            ->assertForbidden();
+
+        // Nothing was mutated.
+        $this->assertSame(Task::STATUS_TODO, $task->refresh()->status);
+        $this->assertFalse($item->refresh()->is_done);
+        $this->assertDatabaseHas('task_collaborators', [
+            'task_id' => $task->id,
+            'user_id' => $pmCollaborator->id,
+        ]);
+
+        // Commenting and logging time still work for them.
+        $this->as($pmCollaborator)->postJson('/api/v1/tasks/'.$task->id.'/comments', ['body' => 'Following along'])
+            ->assertCreated();
+        $this->as($pmCollaborator)->postJson('/api/v1/time-entries', [
+            'project_id' => $project->id,
+            'task_id' => $task->id,
+            'started_at' => '2026-12-15T09:00:00Z',
+            'ended_at' => '2026-12-15T10:00:00Z',
+        ])->assertCreated();
+
+        // A PM who is not a collaborator keeps the old rights.
+        $this->as($pm)->patchJson('/api/v1/tasks/'.$task->id, ['status' => 'in_progress'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'in_progress')
+            ->assertJsonPath('data.can_act', true);
+        $this->as($pm)->postJson('/api/v1/tasks/'.$task->id.'/checklist', ['title' => 'PM step'])
+            ->assertCreated();
+        $this->as($pm)->postJson('/api/v1/tasks/'.$task->id.'/collaborators', ['user_id' => $extra->id])
+            ->assertOk();
+        $this->as($pm)->deleteJson('/api/v1/tasks/'.$task->id.'/collaborators/'.$extra->id)
+            ->assertOk();
+
+        [, $secondTask] = $this->fixture($owner, $assignee);
+        $this->as($pm)->deleteJson('/api/v1/tasks/'.$secondTask->id)->assertNoContent();
+    }
+
     public function test_create_and_update_payload_syncs_collaborators_and_filter_works(): void
     {
         $owner = $this->makeMembershipUser([Role::OWNER]);

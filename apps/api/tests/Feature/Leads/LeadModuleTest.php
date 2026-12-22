@@ -232,6 +232,137 @@ class LeadModuleTest extends TestCase
             ->assertJsonPath('data.source_lead_id', $lead->id);
     }
 
+    // R1: a duplicate lead email in the same agency is refused with
+    // a dedicated 422 code, never created silently — including when
+    // the existing lead has already been converted, and regardless
+    // of letter case. Another agency's lead does not block, and a
+    // lead may keep its own email on update but not take another's.
+    public function test_create_lead_with_duplicate_email_is_422(): void
+    {
+        $owner = $this->makeUser();
+        $existing = $this->makeLead($owner, ['email' => 'jane@acme.test']);
+
+        $this->as($owner)->postJson('/api/v1/leads', [
+            'name' => 'Duplicate inquiry', 'email' => 'Jane@ACME.test',
+        ])->assertStatus(422)
+            ->assertJsonPath('error.code', 'DUPLICATE_LEAD_EMAIL')
+            ->assertJsonPath('error.details.field', 'email')
+            ->assertJsonPath('error.details.existing_lead_id', $existing->id);
+        $this->assertSame(1, Lead::where('agency_id', $owner->agency_id)->count());
+
+        // Leads without an email never collide with each other.
+        $this->as($owner)->postJson('/api/v1/leads', ['name' => 'No email one'])->assertCreated();
+        $this->as($owner)->postJson('/api/v1/leads', ['name' => 'No email two'])->assertCreated();
+
+        // The same email in another agency is a different workspace.
+        $otherOwner = $this->makeUser();
+        $this->as($otherOwner)->postJson('/api/v1/leads', [
+            'name' => 'Other agency inquiry', 'email' => 'jane@acme.test',
+        ])->assertCreated();
+
+        // Updating: keeping the own email is fine, taking another
+        // lead's email is the same 422.
+        $second = $this->makeLead($owner, ['email' => 'bob@acme.test']);
+        $this->as($owner)->patchJson('/api/v1/leads/'.$second->id, ['email' => 'BOB@acme.test'])
+            ->assertOk();
+        $this->as($owner)->patchJson('/api/v1/leads/'.$second->id, ['email' => 'jane@acme.test'])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'DUPLICATE_LEAD_EMAIL');
+        $this->assertSame('BOB@acme.test', $second->refresh()->email);
+    }
+
+    public function test_create_lead_with_converted_leads_email_is_422(): void
+    {
+        $owner = $this->makeUser();
+        $lead = $this->makeLead($owner, ['email' => 'won@acme.test']);
+        $this->as($owner)->postJson('/api/v1/leads/'.$lead->id.'/convert')->assertCreated();
+
+        // Conversion does not free the email for a fresh lead.
+        $this->as($owner)->postJson('/api/v1/leads', [
+            'name' => 'Repeat inquiry', 'email' => 'won@acme.test',
+        ])->assertStatus(422)
+            ->assertJsonPath('error.code', 'DUPLICATE_LEAD_EMAIL')
+            ->assertJsonPath('error.details.existing_lead_id', $lead->id);
+    }
+
+    // Converting must not duplicate the primary contact: a lead
+    // contact carrying the lead's own email is that person, so it
+    // becomes the single primary instead of a second copy.
+    public function test_convert_does_not_duplicate_primary_contact_with_same_email(): void
+    {
+        $owner = $this->makeUser();
+        $lead = $this->makeLead($owner, [
+            'name' => 'Acme expansion',
+            'company_name' => 'Acme Corp',
+            'contact_name' => 'Jane Tran',
+            'email' => 'jane@acme.test',
+            'phone' => '0901234567',
+        ]);
+        $attached = Contact::factory()->create([
+            'agency_id' => $owner->agency_id,
+            'client_id' => null,
+            'lead_id' => $lead->id,
+            'full_name' => 'Jane Tran',
+            'email' => 'Jane@ACME.test',
+            'phone' => null,
+            'is_primary' => false,
+        ]);
+        $otherPrimary = Contact::factory()->create([
+            'agency_id' => $owner->agency_id,
+            'client_id' => null,
+            'lead_id' => $lead->id,
+            'full_name' => 'Bob Nguyen',
+            'email' => 'bob@acme.test',
+            'is_primary' => true,
+        ]);
+
+        $clientId = $this->as($owner)->postJson('/api/v1/leads/'.$lead->id.'/convert')
+            ->assertCreated()->json('data.id');
+
+        $contacts = Contact::where('client_id', $clientId)->get();
+        $this->assertCount(2, $contacts);
+        $primaries = $contacts->where('is_primary', true);
+        $this->assertCount(1, $primaries);
+        $this->assertSame($attached->id, $primaries->first()->id);
+        // The lead's phone fills the gap on the kept contact.
+        $this->assertSame('0901234567', $attached->refresh()->phone);
+        $this->assertFalse($otherPrimary->refresh()->is_primary);
+    }
+
+    // A moved contact already marked primary (a different person)
+    // stays the only primary; the lead's own person is kept as a
+    // plain contact rather than a second primary.
+    public function test_convert_keeps_existing_primary_and_adds_lead_person_as_plain_contact(): void
+    {
+        $owner = $this->makeUser();
+        $lead = $this->makeLead($owner, [
+            'name' => 'Acme expansion',
+            'company_name' => 'Acme Corp',
+            'contact_name' => 'Jane Tran',
+            'email' => 'jane@acme.test',
+        ]);
+        $primary = Contact::factory()->create([
+            'agency_id' => $owner->agency_id,
+            'client_id' => null,
+            'lead_id' => $lead->id,
+            'full_name' => 'Bob Nguyen',
+            'email' => 'bob@acme.test',
+            'is_primary' => true,
+        ]);
+
+        $clientId = $this->as($owner)->postJson('/api/v1/leads/'.$lead->id.'/convert')
+            ->assertCreated()->json('data.id');
+
+        $contacts = Contact::where('client_id', $clientId)->get();
+        $this->assertCount(2, $contacts);
+        $primaries = $contacts->where('is_primary', true);
+        $this->assertCount(1, $primaries);
+        $this->assertSame($primary->id, $primaries->first()->id);
+        $jane = $contacts->firstWhere('email', 'jane@acme.test');
+        $this->assertNotNull($jane);
+        $this->assertFalse($jane->is_primary);
+    }
+
     public function test_converted_lead_is_locked_but_history_stays_writable(): void
     {
         $owner = $this->makeUser();

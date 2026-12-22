@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/SavedConfirmation";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDelayedSkeleton } from "@/components/ui/Skeleton";
-import { CURRENCIES, getTimezones } from "@/lib/settings/currency-timezone";
+import { CURRENCIES, getTimezones, normalizeTimezone } from "@/lib/settings/currency-timezone";
 import {
   getSettings,
   updateSettings,
@@ -101,7 +101,7 @@ export default function SettingsPage() {
         setSettings(data);
         setName(data.name);
         setBaseCurrency(data.base_currency);
-        setTimezone(data.timezone);
+        setTimezone(normalizeTimezone(data.timezone));
         setBrandColor(data.brand_color ?? "");
         setPaymentDetails(data.payment_details);
         setQrPresent(data.payment_qr.present);
@@ -145,7 +145,7 @@ export default function SettingsPage() {
       setSettings(data);
       setName(data.name);
       setBaseCurrency(data.base_currency);
-      setTimezone(data.timezone);
+      setTimezone(normalizeTimezone(data.timezone));
       setBrandColor(data.brand_color ?? "");
       setPaymentDetails(data.payment_details);
       setQrPresent(data.payment_qr.present);
@@ -322,7 +322,7 @@ export default function SettingsPage() {
     return <div className="max-w-5xl px-6 py-6 text-red-700">{loadError}</div>;
   }
 
-  const timezones = getTimezones();
+  const timezones = getTimezones(timezone);
 
   return (
     <div className="w-full max-w-5xl px-6 py-6 space-y-8">

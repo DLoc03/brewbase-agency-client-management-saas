@@ -15,6 +15,12 @@ use Illuminate\Validation\Validator;
  * cross-tenant reference check of docs/CRM_CONTRACT.md section 6:
  * referencing another agency's user as owner is a 422
  * CROSS_TENANT_REFERENCE, not a plain validation error.
+ *
+ * A lead email must also be unique within the agency (R1): creating
+ * — or editing into — an email another lead already carries,
+ * including a lead that has already been converted into a client,
+ * is a 422 DUPLICATE_LEAD_EMAIL instead of a silent duplicate.
+ * Soft-deleted leads do not block reuse of their email.
  */
 abstract class LeadRequest extends FormRequest
 {
@@ -57,6 +63,28 @@ abstract class LeadRequest extends FormRequest
                     $validator->errors()->add('owner_id', 'User not found.');
                 } elseif (! $owner->hasActiveMembershipIn(Tenant::id())) {
                     throw new ApiException('CROSS_TENANT_REFERENCE', 422, ['field' => 'owner_id']);
+                }
+            }
+
+            if ($this->filled('email')) {
+                // Case-insensitive match on both engines (MySQL's
+                // default collation already is; SQLite's `=` is not),
+                // scoped to this agency by the BelongsToAgency global
+                // scope. Converted leads stay in the table, so they
+                // block reuse exactly like open ones.
+                $routeLead = $this->route('lead');
+                $existing = Lead::query()
+                    ->whereRaw('LOWER(email) = ?', [mb_strtolower(trim((string) $this->input('email')))])
+                    ->when($routeLead, fn ($q) => $q->whereKeyNot(
+                        $routeLead instanceof Lead ? $routeLead->id : (int) $routeLead
+                    ))
+                    ->first();
+
+                if ($existing) {
+                    throw new ApiException('DUPLICATE_LEAD_EMAIL', 422, [
+                        'field' => 'email',
+                        'existing_lead_id' => $existing->id,
+                    ]);
                 }
             }
         });

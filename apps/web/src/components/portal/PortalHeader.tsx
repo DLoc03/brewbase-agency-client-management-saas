@@ -287,8 +287,8 @@ function UserAvatar({ name, sizeClass }: { name: string; sizeClass: string }) {
 export function PortalHeader() {
   const t = useTranslations("Portal");
   const pathname = usePathname() || "";
-  const router = useRouter();
-  const { session, logout } = usePortalAuth();
+  const { session, logout, isLoading } = usePortalAuth();
+  const locale = useLocale();
   const confirm = useConfirm();
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -423,8 +423,15 @@ export function PortalHeader() {
     });
     if (!ok) return;
     await logout();
-    // FIX-072: after sign-out return to the public landing page (/portal).
-    router.replace("/portal");
+    // FIX-072: after sign-out return to the public landing page
+    // (/portal). Full reload, not router.replace: while the session
+    // was alive the middleware redirected /portal/login back to
+    // /portal, and Next's client router cache can keep serving that
+    // cached redirect for the guest header's sign-in link — clicking
+    // it then appears to do nothing until a manual reload. A hard
+    // navigation drops the router cache (same pattern as the
+    // agency switch and the dead-session recovery).
+    window.location.replace(`/${locale}/portal`);
   };
 
   const isOverview = pathname === "/portal" || pathname === "/portal/";
@@ -436,6 +443,24 @@ export function PortalHeader() {
     `flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
       active ? "bg-[var(--brand-tint)] text-[var(--brand-ink)]" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
     }`;
+
+  if (!session && isLoading) {
+    // Session bootstrap still running: render no sign-in link yet.
+    // The guest header used to flash here on every authenticated
+    // page load, and its /portal/login link prefetched while the
+    // portal_token cookie existed — middleware redirected that
+    // prefetch to /portal and the cached redirect later swallowed
+    // the real sign-in click after logout.
+    return (
+      <header className="bg-white shadow-soft-sm">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <span className="truncate text-lg font-bold tracking-tight text-slate-900">
+            {t("brand")}
+          </span>
+        </div>
+      </header>
+    );
+  }
 
   if (!session) {
     // Guest header (public landing / auth pages): no agency context
@@ -452,6 +477,7 @@ export function PortalHeader() {
             <LocaleSwitcher />
             <Link
               href="/portal/login"
+              prefetch={false}
               className="inline-flex items-center justify-center rounded-lg bg-[var(--brand)] px-4 py-2 text-sm font-semibold text-[var(--brand-on)] transition-colors hover:bg-[var(--brand-hover)]"
             >
               {t("landing.ctaPrimary")}

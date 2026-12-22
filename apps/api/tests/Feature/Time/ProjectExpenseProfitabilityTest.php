@@ -220,6 +220,94 @@ class ProjectExpenseProfitabilityTest extends TestCase
             ->assertJsonPath('data.money.pass_through.unbilled_total', '400000.00');
     }
 
+    /**
+     * R4 (2026-12-22 acceptance numbers): service invoice 360 sent,
+     * time cost 170, internal 100, pass-through principal 200 with
+     * 10% markup. Profit vs invoiced is 90 before the pass-through
+     * is issued; a 220 draft must not move it (it read 310), and
+     * once issued + collected only the 20 markup counts: 110.
+     */
+    public function test_profit_vs_invoiced_excludes_draft_and_pass_through_principal(): void
+    {
+        $owner = $this->makeMembershipUser();
+        $project = $this->projectFor($owner);
+
+        $passInvoice = Tenant::run($owner->agency_id, function () use ($owner, $project) {
+            TimeEntry::create([
+                'agency_id' => $owner->agency_id,
+                'membership_id' => $owner->testMembership->id,
+                'project_id' => $project->id,
+                'started_at' => '2026-12-12 09:00:00', 'ended_at' => '2026-12-12 10:00:00',
+                'duration_minutes' => 60, 'billable' => true, 'source' => 'manual',
+                'cost_rate_snapshot' => 170,
+            ]);
+            $expense = fn (array $attrs) => ProjectExpense::create(array_merge([
+                'agency_id' => $owner->agency_id, 'project_id' => $project->id,
+                'membership_id' => $owner->testMembership->id,
+                'category' => 'other', 'currency' => 'EUR', 'spent_on' => '2026-12-12',
+            ], $attrs));
+            $expense([
+                'kind' => 'internal', 'description' => 'Internal',
+                'amount' => 100, 'converted_amount' => 100,
+            ]);
+            $pass = $expense([
+                'kind' => 'pass_through', 'description' => 'Hosting',
+                'amount' => 200, 'converted_amount' => 200, 'markup_percent' => 10,
+            ]);
+
+            $service = Invoice::factory()->sent()->create([
+                'agency_id' => $owner->agency_id, 'project_id' => $project->id,
+                'subtotal' => 360, 'total' => 360,
+            ]);
+            InvoiceItem::create([
+                'invoice_id' => $service->id, 'description' => 'Service',
+                'quantity' => 1, 'unit_price' => 360, 'amount' => 360,
+            ]);
+
+            // Draft pass-through invoice 220 = 200 principal + 20 markup.
+            $draft = Invoice::factory()->create([
+                'agency_id' => $owner->agency_id, 'project_id' => $project->id,
+                'subtotal' => 220, 'total' => 220,
+            ]);
+            $item = InvoiceItem::create([
+                'invoice_id' => $draft->id, 'description' => 'Pass-through — Hosting',
+                'quantity' => 1, 'unit_price' => 220, 'amount' => 220,
+            ]);
+            $pass->update(['invoice_item_id' => $item->id]);
+
+            return $draft;
+        });
+
+        // Draft is not issued: invoiced stays 360, profit stays 90.
+        $this->as($owner)->getJson("/api/v1/projects/{$project->id}/profitability")
+            ->assertOk()
+            ->assertJsonPath('data.money.invoiced_total', '360.00')
+            ->assertJsonPath('data.money.total_cost', '270.00')
+            ->assertJsonPath('data.money.profit_vs_invoiced', '90.00')
+            ->assertJsonPath('data.money.margin_percent_vs_invoiced', 25)
+            ->assertJsonPath('data.money.pass_through.billed_total', '200.00');
+
+        // Issue it and collect everything (360 + 220 gross): only
+        // the 20 markup joins invoiced/collected, profit is 110.
+        Tenant::run($owner->agency_id, function () use ($owner, $project, $passInvoice) {
+            $passInvoice->update(['status' => Invoice::STATUS_PAID]);
+            foreach (Invoice::where('project_id', $project->id)->get() as $invoice) {
+                Payment::create([
+                    'agency_id' => $owner->agency_id, 'invoice_id' => $invoice->id,
+                    'amount' => $invoice->total, 'paid_on' => '2026-12-12',
+                    'method' => 'bank_transfer', 'recorded_by' => $owner->id,
+                ]);
+            }
+        });
+
+        $this->as($owner)->getJson("/api/v1/projects/{$project->id}/profitability")
+            ->assertOk()
+            ->assertJsonPath('data.money.invoiced_total', '380.00')
+            ->assertJsonPath('data.money.collected_total', '380.00')
+            ->assertJsonPath('data.money.profit_vs_invoiced', '110.00')
+            ->assertJsonPath('data.money.profit_vs_collected', '110.00');
+    }
+
     public function test_pm_sees_hours_only_and_others_refused(): void
     {
         $owner = $this->makeMembershipUser();

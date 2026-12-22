@@ -5,7 +5,10 @@ namespace Tests\Feature\Settings;
 use App\Models\Agency;
 use App\Models\Client;
 use App\Models\Invoice;
+use App\Models\Project;
+use App\Models\ProjectExpense;
 use App\Models\Role;
+use App\Models\TimeEntry;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -93,6 +96,91 @@ class WorkspaceSettingsTest extends TestCase
         $agency = Agency::findOrFail($owner->agency_id);
         $this->assertSame('Admin Rename', $agency->name);
         $this->assertSame('UTC', $agency->timezone);
+    }
+
+    // Changing base_currency with financial history would only
+    // relabel existing amounts: 422 BASE_CURRENCY_LOCKED, nothing
+    // in the payload applied. Each kind of history locks on its
+    // own — invoice, expense, snapshotted time entry — while hours
+    // without a rate snapshot carry no amount and do not lock.
+    public function test_base_currency_change_is_locked_by_financial_history(): void
+    {
+        $payload = ['name' => 'Renamed Agency', 'base_currency' => 'EUR', 'timezone' => 'Europe/Berlin'];
+
+        // Invoice history.
+        $owner = $this->makeMembershipUser([Role::OWNER]);
+        $client = Client::factory()->create(['agency_id' => $owner->agency_id]);
+        $invoice = Invoice::factory()->create(['agency_id' => $owner->agency_id, 'client_id' => $client->id]);
+        $nameBefore = Agency::findOrFail($owner->agency_id)->name;
+
+        $this->as($owner)->patchJson('/api/v1/agencies/current/settings', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BASE_CURRENCY_LOCKED')
+            ->assertJsonPath('error.details.field', 'base_currency');
+        $agency = Agency::findOrFail($owner->agency_id);
+        $this->assertSame('USD', $agency->base_currency);
+        $this->assertSame($nameBefore, $agency->name);
+
+        // Resubmitting the current currency still edits the rest.
+        $this->as($owner)->patchJson('/api/v1/agencies/current/settings', [
+            'name' => 'Renamed Agency', 'base_currency' => 'USD', 'timezone' => 'Europe/Berlin',
+        ])->assertOk()
+            ->assertJsonPath('data.name', 'Renamed Agency')
+            ->assertJsonPath('data.base_currency', 'USD');
+
+        // Even a soft-deleted invoice is financial history.
+        $invoice->delete();
+        $this->as($owner)->patchJson('/api/v1/agencies/current/settings', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BASE_CURRENCY_LOCKED');
+
+        // Expense history.
+        $expenseOwner = $this->makeMembershipUser([Role::OWNER]);
+        $project = Project::factory()->create(['agency_id' => $expenseOwner->agency_id]);
+        ProjectExpense::create([
+            'agency_id' => $expenseOwner->agency_id,
+            'project_id' => $project->id,
+            'membership_id' => $expenseOwner->testMembership->id,
+            'kind' => ProjectExpense::KIND_INTERNAL,
+            'category' => 'hosting',
+            'description' => 'Server',
+            'amount' => 20,
+            'currency' => 'USD',
+            'converted_amount' => 20,
+            'spent_on' => '2026-12-12',
+        ]);
+        $this->as($expenseOwner)->patchJson('/api/v1/agencies/current/settings', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BASE_CURRENCY_LOCKED');
+        $this->assertSame('USD', Agency::findOrFail($expenseOwner->agency_id)->base_currency);
+
+        // Snapshotted time history.
+        $timeOwner = $this->makeMembershipUser([Role::OWNER]);
+        $timeProject = Project::factory()->create(['agency_id' => $timeOwner->agency_id]);
+        TimeEntry::factory()->create([
+            'agency_id' => $timeOwner->agency_id,
+            'membership_id' => $timeOwner->testMembership->id,
+            'project_id' => $timeProject->id,
+            'billable_rate_snapshot' => 100,
+        ]);
+        $this->as($timeOwner)->patchJson('/api/v1/agencies/current/settings', $payload)
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BASE_CURRENCY_LOCKED');
+        $this->assertSame('USD', Agency::findOrFail($timeOwner->agency_id)->base_currency);
+
+        // Hours without any snapshot do not lock the currency.
+        $plainOwner = $this->makeMembershipUser([Role::OWNER]);
+        $plainProject = Project::factory()->create(['agency_id' => $plainOwner->agency_id]);
+        TimeEntry::factory()->create([
+            'agency_id' => $plainOwner->agency_id,
+            'membership_id' => $plainOwner->testMembership->id,
+            'project_id' => $plainProject->id,
+            'cost_rate_snapshot' => null,
+            'billable_rate_snapshot' => null,
+        ]);
+        $this->as($plainOwner)->patchJson('/api/v1/agencies/current/settings', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.base_currency', 'EUR');
     }
 
     public function test_other_roles_cannot_update_settings_or_manage_qr(): void

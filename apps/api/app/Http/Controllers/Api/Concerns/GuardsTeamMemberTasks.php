@@ -11,10 +11,12 @@ use App\Models\User;
  * Task mutation scoping. DEC-016 introduced the first guard (a
  * Team-Member-only user could mutate just their assigned tasks);
  * DEC-027 generalises it to every user: acting on a task — update,
- * delete, comments, checklist — requires being the task's assignee,
- * the project's manager, or holding the Owner / Admin / Project
- * Manager role on the current membership. The rule itself lives on
- * the Task model (`canBeActedOnBy`) so the API and the `can_act`
+ * delete, checklist, collaborator management — requires being the
+ * task's assignee, the project's manager, or holding the Owner /
+ * Admin / Project Manager role on the current membership. R2: a
+ * collaborator of the task loses the role-based arm (commenting and
+ * time logging stay open to them). The rule itself lives on the
+ * Task model (`canBeActedOnBy`) so the API and the `can_act`
  * resource flag can never drift apart.
  */
 trait GuardsTeamMemberTasks

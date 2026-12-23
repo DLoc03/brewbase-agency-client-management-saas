@@ -40,10 +40,14 @@ export function ProjectExpensesSection({
   projectId,
   baseCurrency,
   canManage,
+  onChanged,
 }: {
   projectId: number;
   baseCurrency: string;
   canManage: boolean;
+  /** Called after an expense is saved/deleted so sibling aggregates
+   *  (profitability) refetch instead of showing stale totals. */
+  onChanged?: () => void;
 }) {
   const locale = useLocale();
   const t = useTranslations("Time");
@@ -153,6 +157,7 @@ export function ProjectExpensesSection({
       await deleteProjectExpense(projectId, r.id);
       setNotice(t("expenses.deleted"));
       await load();
+      onChanged?.();
     } catch (e) {
       const err = e as { code?: string };
       setError(
@@ -430,6 +435,7 @@ export function ProjectExpensesSection({
           onSaved={() => {
             setNotice(t("expenses.saved"));
             load();
+            onChanged?.();
           }}
         />
       )}

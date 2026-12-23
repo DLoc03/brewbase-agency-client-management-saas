@@ -225,6 +225,49 @@ class PlatformAgencyDetailTest extends TestCase
             ->assertJsonPath('data.base_currency', 'VND');
     }
 
+    // The Platform Console path carries the same base_currency
+    // lock as Workspace Settings: with financial history the change
+    // is a 422 BASE_CURRENCY_LOCKED and nothing is applied, while
+    // resubmitting the current currency still edits other fields.
+    // (An agency without financial history changes freely — see
+    // test_platform_admin_can_update_basic_fields.)
+    public function test_base_currency_change_is_locked_by_financial_history(): void
+    {
+        $agency = Agency::factory()->create([
+            'name' => 'Locked Currency Co',
+            'base_currency' => 'USD',
+            'timezone' => 'UTC',
+        ]);
+        $client = Client::factory()->create(['agency_id' => $agency->id]);
+        Invoice::factory()->create(['agency_id' => $agency->id, 'client_id' => $client->id]);
+        $token = $this->tokenForRole(PlatformUser::ROLE_PLATFORM_ADMIN);
+
+        $this->withFreshToken($token)
+            ->patchJson("/api/v1/platform/agencies/{$agency->id}", [
+                'name' => 'Should Not Apply',
+                'base_currency' => 'EUR',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BASE_CURRENCY_LOCKED')
+            ->assertJsonPath('error.details.field', 'base_currency');
+
+        $this->assertDatabaseHas('agencies', [
+            'id' => $agency->id,
+            'name' => 'Locked Currency Co',
+            'base_currency' => 'USD',
+        ]);
+        $this->assertDatabaseCount('platform_audit_logs', 0);
+
+        $this->withFreshToken($token)
+            ->patchJson("/api/v1/platform/agencies/{$agency->id}", [
+                'name' => 'Renamed Co',
+                'base_currency' => 'USD',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Renamed Co')
+            ->assertJsonPath('data.base_currency', 'USD');
+    }
+
     public function test_customer_service_cannot_update_but_can_view(): void
     {
         $agency = Agency::factory()->create(['name' => 'Read Only Co']);

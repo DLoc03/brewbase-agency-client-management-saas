@@ -192,9 +192,14 @@ surface missing snapshots instead of counting them as zero.
   refused 403.
 - `hours`: total/billable/non-billable minutes, summed task
   estimate, per-member and per-task (estimate vs logged) rows.
-- `money` (base currency): `budget`, `invoiced_total` (live
-  invoices, cancelled excluded — same basis as the project
-  payload), `collected_total`, `time_cost` =
+- `money` (base currency): `budget`, `invoiced_total` (issued
+  `sent`/`paid` only, net of billed pass-through principal —
+  R4 2026-12-22; drafts do not count as issued, and only the
+  markup of an issued pass-through line counts. This differs
+  from the project payload's budget-basis `invoiced_total`),
+  `collected_total` (payments on issued invoices, net of each
+  payment's proportional pass-through principal share),
+  `time_cost` =
   sum(duration_minutes / 60 * cost_rate_snapshot) over entries
   carrying a snapshot, `time_cost_missing_rate_minutes` /
   `_entries` for entries without one (never silently zero),

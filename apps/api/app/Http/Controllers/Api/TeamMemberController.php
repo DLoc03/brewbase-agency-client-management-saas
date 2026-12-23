@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Teams\StoreTeamMemberRequest;
 use App\Http\Resources\TeamResource;
@@ -22,6 +23,12 @@ class TeamMemberController extends Controller
 
     public function destroy(Team $team, int $userId): Response
     {
+        // R3: the lead is always a member — appoint another lead
+        // (or clear the lead) before removing this person.
+        if ($team->lead_id !== null && $team->lead_id === $userId) {
+            throw new ApiException('TEAM_LEAD_CANNOT_BE_REMOVED', 422, ['field' => 'user_id']);
+        }
+
         $detached = $team->members()->detach($userId);
         abort_if($detached === 0, 404);
 

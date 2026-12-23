@@ -20,6 +20,7 @@ import {
   listClients,
 } from "@/lib/projects/api";
 import { statusBadgeClass } from "@/lib/status-colors";
+import { listUsers } from "@/lib/team/api";
 import type { Project, ProjectStatus } from "@/lib/projects/types";
 
 const PROJECT_STATUSES: ProjectStatus[] = [
@@ -45,6 +46,7 @@ export default function ProjectsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [forbidden, setForbidden] = useState(false);
   const [clients, setClients] = useState<{ id: number; name: string }[]>([]);
+  const [directory, setDirectory] = useState<{ id: number; name: string }[]>([]);
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -77,6 +79,24 @@ export default function ProjectsPage() {
       .then(setClients)
       .catch(() => setClients([]));
   }, []);
+
+  // Người phụ trách options come from the staff directory: the
+  // backend accepts any active agency member as project manager.
+  // Deriving them from loaded projects (the old behaviour) left the
+  // create form with only "—" whenever no loaded project had a
+  // manager yet.
+  useEffect(() => {
+    if (!session) return;
+    listUsers({ per_page: 100 })
+      .then((users) =>
+        setDirectory(
+          users
+            .filter((u) => u.is_active)
+            .map((u) => ({ id: u.id, name: u.name }))
+        )
+      )
+      .catch(() => setDirectory([]));
+  }, [session]);
 
   const load = async () => {
     setLoading(true);
@@ -168,7 +188,8 @@ export default function ProjectsPage() {
     }
   };
 
-  // distinct managers/clients from loaded projects for filter dropdowns
+  // Distinct managers from loaded projects for the filter dropdown
+  // (filtering by someone who manages nothing loaded is pointless).
   const managers = Array.from(
     new Map(
       projects
@@ -176,6 +197,14 @@ export default function ProjectsPage() {
         .map((p) => [p.project_manager!.id, p.project_manager!])
     ).values()
   );
+
+  // Create-form options: the whole directory, plus any manager seen
+  // on a loaded project in case the directory load failed.
+  const managerOptions = Array.from(
+    new Map(
+      [...directory, ...managers].map((m) => [m.id, m])
+    ).values()
+  ).sort((a, b) => a.name.localeCompare(b.name));
 
   if (isLoading || !session) {
     return (
@@ -512,7 +541,7 @@ export default function ProjectsPage() {
                   onValueChange={(v) => setForm({ ...form, project_manager_id: v })}
                   options={[
                     { value: "", label: "—" },
-                    ...managers.map((m) => ({ value: String(m.id), label: m.name })),
+                    ...managerOptions.map((m) => ({ value: String(m.id), label: m.name })),
                   ]}
                   className="w-full"
                 />

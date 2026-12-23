@@ -4,6 +4,7 @@ namespace Tests\Feature\Analytics;
 
 use App\Models\Client;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Models\Payment;
 use App\Models\Project;
 use App\Models\ProjectExpense;
@@ -103,6 +104,89 @@ class BiReportTest extends TestCase
         $this->assertNull($response->json('data.delta_percent.profit'));
         $this->assertSame(1, $response->json('data.draft_backlog.count'));
         $this->assertSame('2000.00', $response->json('data.draft_backlog.total'));
+    }
+
+    /**
+     * R4 (2026-12-22 acceptance numbers): one combined issued
+     * invoice 580 = service 360 + pass-through line 220 (principal
+     * 200, markup 10% = 20), time cost 170, internal 100. Revenue
+     * is the 360 service part, markup counts once, profit is 110 —
+     * not 430 (principal as revenue + markup double-counted). A
+     * hand-written 220 line with no linked expense on another
+     * project stays ordinary revenue: nothing is inferred.
+     */
+    public function test_billed_pass_through_principal_is_not_revenue(): void
+    {
+        $owner = $this->makeMembershipUser([Role::OWNER]);
+        $agencyId = $owner->agency_id;
+        $client = Client::factory()->create(['agency_id' => $agencyId]);
+        $project = Project::factory()->create([
+            'agency_id' => $agencyId, 'client_id' => $client->id,
+            'status' => Project::STATUS_IN_PROGRESS,
+        ]);
+
+        TimeEntry::factory()->create([
+            'agency_id' => $agencyId,
+            'membership_id' => $owner->testMembership->id,
+            'project_id' => $project->id,
+            'started_at' => '2026-11-05 09:00:00', 'ended_at' => '2026-11-05 10:00:00',
+            'duration_minutes' => 60, 'cost_rate_snapshot' => 170,
+        ]);
+        $expense = fn (array $attrs) => ProjectExpense::create(array_merge([
+            'agency_id' => $agencyId, 'project_id' => $project->id,
+            'membership_id' => $owner->testMembership->id, 'spent_on' => '2026-11-06',
+            'category' => 'other', 'currency' => 'EUR',
+        ], $attrs));
+        $expense(['kind' => ProjectExpense::KIND_INTERNAL, 'description' => 'Internal',
+            'amount' => 100, 'converted_amount' => 100, 'markup_percent' => 0]);
+        $pass = $expense(['kind' => ProjectExpense::KIND_PASS_THROUGH, 'description' => 'Hosting',
+            'amount' => 200, 'converted_amount' => 200, 'markup_percent' => 10]);
+
+        $invoice = Invoice::factory()->create([
+            'agency_id' => $agencyId, 'client_id' => $client->id, 'project_id' => $project->id,
+            'status' => Invoice::STATUS_SENT, 'issue_date' => '2026-11-03',
+            'subtotal' => 580, 'total' => 580,
+        ]);
+        InvoiceItem::create([
+            'invoice_id' => $invoice->id, 'description' => 'Service',
+            'quantity' => 1, 'unit_price' => 360, 'amount' => 360, 'sort_order' => 0,
+        ]);
+        $passItem = InvoiceItem::create([
+            'invoice_id' => $invoice->id, 'description' => 'Pass-through — Hosting',
+            'quantity' => 1, 'unit_price' => 220, 'amount' => 220, 'sort_order' => 1,
+        ]);
+        $pass->update(['invoice_item_id' => $passItem->id]);
+
+        // Manual look-alike line, no linked expense: full revenue.
+        $manualProject = Project::factory()->create([
+            'agency_id' => $agencyId, 'client_id' => $client->id,
+            'status' => Project::STATUS_IN_PROGRESS,
+        ]);
+        $manualInvoice = Invoice::factory()->create([
+            'agency_id' => $agencyId, 'client_id' => $client->id, 'project_id' => $manualProject->id,
+            'status' => Invoice::STATUS_SENT, 'issue_date' => '2026-11-03',
+            'subtotal' => 220, 'total' => 220,
+        ]);
+        InvoiceItem::create([
+            'invoice_id' => $manualInvoice->id, 'description' => 'Pass-through — Hosting',
+            'quantity' => 1, 'unit_price' => 220, 'amount' => 220,
+        ]);
+
+        $response = $this->as($owner)
+            ->getJson('/api/v1/bi/profitability/projects?from=2026-11-01&to=2026-11-30')
+            ->assertOk();
+        $row = collect($response->json('data.rows'))->firstWhere('project_id', $project->id);
+        $this->assertSame('360.00', $row['revenue']);
+        $this->assertSame('200.00', $row['pass_through_total']);
+        $this->assertSame('20.00', $row['pass_through_markup']);
+        $this->assertSame('110.00', $row['profit']);
+        $this->assertSame(30.56, $row['margin_percent']);
+        $this->assertSame('360.00', $row['lifetime']['revenue']);
+        $this->assertSame('110.00', $row['lifetime']['profit']);
+
+        $manualRow = collect($response->json('data.rows'))->firstWhere('project_id', $manualProject->id);
+        $this->assertSame('220.00', $manualRow['revenue']);
+        $this->assertSame('220.00', $manualRow['profit']);
     }
 
     public function test_client_profitability_and_share(): void

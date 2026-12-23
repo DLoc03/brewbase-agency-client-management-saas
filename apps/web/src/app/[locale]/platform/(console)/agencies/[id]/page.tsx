@@ -18,7 +18,7 @@ import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
 import { SavedConfirmation, useSavedConfirmation } from "@/components/ui/SavedConfirmation";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { statusBadgeClass } from "@/lib/status-colors";
-import { CURRENCIES, getTimezones } from "@/lib/settings/currency-timezone";
+import { CURRENCIES, getTimezones, normalizeTimezone } from "@/lib/settings/currency-timezone";
 import {
   deletePlatformAgency,
   getPlatformAgency,
@@ -161,7 +161,7 @@ export default function PlatformAgencyDetailPage({ params }: { params: Promise<{
     setAgency(detail);
     setFormName(detail.name);
     setFormCurrency(detail.base_currency);
-    setFormTimezone(detail.timezone);
+    setFormTimezone(normalizeTimezone(detail.timezone));
   }, []);
 
   const load = useCallback(
@@ -774,7 +774,7 @@ export default function PlatformAgencyDetailPage({ params }: { params: Promise<{
                     id="agency-timezone"
                     value={formTimezone}
                     onValueChange={setFormTimezone}
-                    options={getTimezones().map((tz) => ({ value: tz, label: tz }))}
+                    options={getTimezones(formTimezone).map((tz) => ({ value: tz, label: tz }))}
                     ariaLabel={t("fields.timezone")}
                   />
                   {fieldErrors.timezone ? (

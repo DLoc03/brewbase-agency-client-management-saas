@@ -1,5 +1,12 @@
 # TASK.md — Danh sách task theo ID
 Quy tắc ghi file này xem tại `docs/CONVENTIONS.md` mục F.2. Luồng trạng thái: `TODO → IN_PROGRESS → IN_REVIEW → DONE` · nhánh: `BLOCKED`, `REOPEN`.
+## FIX-095 — Refactor sau nghiệm thu tổng: R1–R4, tiền tệ/múi giờ, Portal và các lỗi giao diện (2026-12-22)
+- Assignee: Muse · Level: L2 · Status: IN_REVIEW
+- Branch: fix/FIX-095-acceptance-refactor · PR: —
+- Blocked by: —
+- Nguồn: nghiệm thu tổng 2026-12-19 → 2026-12-22 và báo cáo nghiệm thu tổng hợp đối chiếu lần hai.
+- Phạm vi: (R1) tạo/sửa Lead trùng email trong cùng agency bị chặn 422 `DUPLICATE_LEAD_EMAIL` kể cả lead đã chuyển đổi; (R2) cộng tác viên task mất quyền theo vai trò — đổi trạng thái/checklist/quản lý cộng tác viên/xoá task đều 403, vẫn bình luận và ghi giờ, người phụ trách chính và quản lý dự án của dự án giữ quyền; (R3) trưởng nhóm tự vào danh sách thành viên kèm `is_lead` và badge Trưởng nhóm, migration backfill team cũ, gỡ trưởng nhóm hiện tại bị chặn 422; (R4) gốc chi hộ đã liên kết hoá đơn tách khỏi doanh thu BI-1 và lãi đã xuất/đã thu của màn hình lợi nhuận dự án, nháp không tính vào đã xuất, phụ thu không đếm trùng — số chuẩn nháp 220 giữ lãi 90, xuất và thu đủ lãi 110, hoá đơn gộp 580 cho lợi nhuận BI 110; đổi tiền tệ cơ sở bị khoá 422 `BASE_CURRENCY_LOCKED` ở cả Workspace Settings và Platform khi đã có hoá đơn/chi phí/giờ có snapshot; chuyển Lead không nhân đôi liên hệ chính; dropdown múi giờ chuẩn hoá alias legacy (Asia/Saigon → Asia/Ho_Chi_Minh) và luôn gồm giá trị hiện tại; nút Đăng nhập Portal sau đăng xuất điều hướng được không cần tải lại; dropdown Người phụ trách dự án lấy từ danh bạ nhân sự; nút mắt Hiển thị trên Portal ở danh sách cột mốc/công việc cập nhật lạc quan kèm báo lỗi; số tổng hợp cột mốc/lợi nhuận tự làm mới sau thao tác.
+- Acceptance Criteria: PHPUnit toàn bộ xanh; tsc + Vitest xanh; parity EN = VI; nghiệm thu bằng mắt các mục giao diện trên trình duyệt thật; chạy migration backfill khi cập nhật.
 ## FIX-094 — Ngày đối soát phê duyệt: ngày tạo + ngày duyệt/phản hồi (2026-12-17)
 - Assignee: Muse · Level: L1 · Status: DONE
 - Branch: fix/FIX-094-approval-dates · PR: #259

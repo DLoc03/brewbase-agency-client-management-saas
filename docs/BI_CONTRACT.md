@@ -16,7 +16,12 @@ step; delta percent is `null` when the previous period is zero;
 margin is `null` when revenue is zero.
 
 - **Project revenue (period)** = Σ `invoices.total` for the project
-  with stored status `sent` or `paid`, by `issue_date` in period.
+  with stored status `sent` or `paid`, by `issue_date` in period,
+  minus billed pass-through lines (principal + markup, tax-scaled)
+  reached through `project_expenses.invoice_item_id` — the
+  principal is recoverable money, never revenue, and the markup
+  counts once via the markup term below (R4, 2026-12-22).
+  Hand-written lines with no linked expense stay revenue.
   Drafts are reported separately (`draft_total`); cancelled never
   counts. Revenue and cost run on different time axes (issue date vs
   work date), so short-period profit can be phase-shifted; the
@@ -30,7 +35,8 @@ margin is `null` when revenue is zero.
 - **Pass-through** = Σ `converted_amount` of pass-through expenses,
   reported separately and kept out of service profit; its **markup**
   Σ `converted_amount × markup_percent / 100` counts as project
-  income (chủ dự án ruling 11.2).
+  income (chủ dự án ruling 11.2), except markup billed on a
+  cancelled invoice, which will never be collected.
 - **Project profit** = revenue + pass-through markup − time cost −
   internal expenses. **Margin %** = profit / revenue × 100.
   This is project/client profit, NOT whole-company profit (agency

@@ -3,6 +3,9 @@ export interface TeamMember {
   name: string;
   email: string;
   job_title?: string | null;
+  /** True for the team lead when the backend flags it; the UI also
+   *  falls back to comparing against Team.lead_id. */
+  is_lead?: boolean;
 }
 
 export interface Team {

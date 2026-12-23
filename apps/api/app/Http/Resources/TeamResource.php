@@ -26,6 +26,10 @@ class TeamResource extends JsonResource
                 'name' => $member->name,
                 'email' => $member->email,
                 'job_title' => $member->job_title,
+                // R3: lets the FE badge the lead inside the member
+                // list; the lead is always a member (TeamController
+                // ensures it on create/update).
+                'is_lead' => $this->lead_id !== null && $member->id === $this->lead_id,
             ])->values()),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

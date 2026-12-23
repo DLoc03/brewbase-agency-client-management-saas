@@ -29,6 +29,7 @@ export function PortalLanding() {
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
               href="/portal/login"
+              prefetch={false}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--brand)] px-6 py-3 text-sm font-semibold text-[var(--brand-on)] transition-colors hover:bg-[var(--brand-hover)]"
             >
               {t("ctaPrimary")}

@@ -81,8 +81,18 @@ class Task extends Model
      * on the membership) is the Owner or holds the Admin / Project
      * Manager role. Viewing a task follows Project::isVisibleTo()
      * instead — this rule guards mutations only (update, delete,
-     * comments, checklist). Portal (client) memberships hold none of
-     * these, so the answer is naturally false for Portal readers.
+     * checklist, collaborator management). Portal (client)
+     * memberships hold none of these, so the answer is naturally
+     * false for Portal readers.
+     *
+     * R2: being a collaborator of THIS task cancels the role-based
+     * arm — a Project Manager (or Admin/Owner) who only follows the
+     * task as a collaborator may comment and log time, but may not
+     * change status, edit the checklist, manage collaborators or
+     * delete the task. The assignee and the project's manager keep
+     * their rights even if also listed as collaborators: those are
+     * task relationships, not blanket roles. (The assignee cannot
+     * normally be a collaborator at all — TASK_COLLABORATOR_IS_ASSIGNEE.)
      */
     public function canBeActedOnBy(User $user): bool
     {
@@ -98,6 +108,10 @@ class Task extends Model
             return true;
         }
 
+        if ($this->isCollaborator($user)) {
+            return false;
+        }
+
         $membership = $user->currentMembership();
 
         return $membership !== null
@@ -109,9 +123,10 @@ class Task extends Model
     /**
      * Collaborators (DEC-043): follow the task without being
      * accountable for it. They receive notifications and may comment
-     * and log time; status changes, checklist edits and deletion
-     * stay with canBeActedOnBy() above, and capacity keeps counting
-     * the assignee's estimate alone.
+     * and log time; status changes, checklist edits, collaborator
+     * management and deletion stay with canBeActedOnBy() above —
+     * including when the collaborator holds a privileged role (R2) —
+     * and capacity keeps counting the assignee's estimate alone.
      */
     public function collaborators(): BelongsToMany
     {

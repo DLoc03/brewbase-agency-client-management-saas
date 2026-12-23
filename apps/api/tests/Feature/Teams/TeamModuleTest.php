@@ -52,14 +52,34 @@ class TeamModuleTest extends TestCase
         $owner = $this->makeUser();
         $lead = $this->makeUser([Role::TEAM_MEMBER], $owner->agency_id);
 
+        // R3: the lead is automatically a member, flagged is_lead.
         $this->as($owner)->postJson('/api/v1/teams', ['name' => 'Design', 'lead_id' => $lead->id])
             ->assertCreated()
             ->assertJsonPath('data.name', 'Design')
             ->assertJsonPath('data.lead_id', $lead->id)
-            ->assertJsonPath('data.members_count', 0);
+            ->assertJsonPath('data.members_count', 1)
+            ->assertJsonCount(1, 'data.members')
+            ->assertJsonPath('data.members.0.id', $lead->id)
+            ->assertJsonPath('data.members.0.is_lead', true);
 
         $this->as($owner)->postJson('/api/v1/teams', ['name' => 'Design'])
             ->assertStatus(422);
+    }
+
+    // R3 backfill migration: a legacy team whose lead is not yet a
+    // member gains the membership row, idempotently.
+    public function test_team_lead_member_backfill_migration(): void
+    {
+        $owner = $this->makeUser();
+        $lead = $this->makeUser([Role::TEAM_MEMBER], $owner->agency_id);
+        $team = Team::factory()->create(['agency_id' => $owner->agency_id, 'lead_id' => $lead->id]);
+        $this->assertSame(0, $team->members()->count());
+
+        $migration = require database_path('migrations/2026_12_22_100001_backfill_team_lead_members.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertSame([$lead->id], $team->members()->pluck('users.id')->all());
     }
 
     public function test_team_permission_matrix(): void
@@ -105,12 +125,62 @@ class TeamModuleTest extends TestCase
         $team = Team::factory()->create(['agency_id' => $owner->agency_id, 'lead_id' => $lead->id]);
         $team->members()->attach($member->id);
 
-        $this->as($owner)->patchJson("/api/v1/teams/{$team->id}", ['name' => 'Renamed Team'])
+        // R3: the update also heals a lead who was not yet a member
+        // (this fixture attached only $member), so members carry
+        // both people and only the lead is flagged.
+        $response = $this->as($owner)->patchJson("/api/v1/teams/{$team->id}", ['name' => 'Renamed Team'])
             ->assertOk()
             ->assertJsonPath('data.lead.id', $lead->id)
             ->assertJsonPath('data.lead.name', $lead->name)
+            ->assertJsonCount(2, 'data.members')
+            ->assertJsonPath('data.members_count', 2);
+
+        $members = collect($response->json('data.members'))->keyBy('id');
+        $this->assertTrue($members[$lead->id]['is_lead']);
+        $this->assertFalse($members[$member->id]['is_lead']);
+    }
+
+    // R3: appointing a lead on update adds them to the members; the
+    // former lead stays a member; the current lead cannot be
+    // removed from the members until replaced or cleared.
+    public function test_team_lead_joins_members_on_update_and_cannot_be_removed(): void
+    {
+        $owner = $this->makeUser();
+        $lead = $this->makeUser([Role::TEAM_MEMBER], $owner->agency_id);
+        $nextLead = $this->makeUser([Role::TEAM_MEMBER], $owner->agency_id);
+        $team = Team::factory()->create(['agency_id' => $owner->agency_id]);
+
+        $this->as($owner)->patchJson("/api/v1/teams/{$team->id}", ['lead_id' => $lead->id])
+            ->assertOk()
             ->assertJsonCount(1, 'data.members')
-            ->assertJsonPath('data.members.0.id', $member->id);
+            ->assertJsonPath('data.members.0.id', $lead->id)
+            ->assertJsonPath('data.members.0.is_lead', true);
+
+        // The lead cannot be removed from the member list.
+        $this->as($owner)->deleteJson("/api/v1/teams/{$team->id}/members/{$lead->id}")
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'TEAM_LEAD_CANNOT_BE_REMOVED');
+        $this->assertSame(1, $team->members()->count());
+
+        // Changing the lead adds the new lead; the former lead
+        // remains a member without the flag and can then be removed.
+        $response = $this->as($owner)->patchJson("/api/v1/teams/{$team->id}", ['lead_id' => $nextLead->id])
+            ->assertOk()
+            ->assertJsonCount(2, 'data.members');
+        $members = collect($response->json('data.members'))->keyBy('id');
+        $this->assertTrue($members[$nextLead->id]['is_lead']);
+        $this->assertFalse($members[$lead->id]['is_lead']);
+
+        $this->as($owner)->deleteJson("/api/v1/teams/{$team->id}/members/{$lead->id}")
+            ->assertNoContent();
+
+        // Clearing the lead leaves the person as a plain member.
+        $this->as($owner)->patchJson("/api/v1/teams/{$team->id}", ['lead_id' => null])
+            ->assertOk()
+            ->assertJsonPath('data.lead_id', null)
+            ->assertJsonCount(1, 'data.members')
+            ->assertJsonPath('data.members.0.id', $nextLead->id)
+            ->assertJsonPath('data.members.0.is_lead', false);
     }
 
     public function test_team_members_add_remove_and_cross_tenant_422(): void

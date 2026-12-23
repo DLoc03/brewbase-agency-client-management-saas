@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\ProjectExpense;
 use App\Models\Role;
 use App\Models\TimeEntry;
+use App\Support\PassThroughBilling;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,6 +27,15 @@ use Illuminate\Http\Request;
  * missing-rate instead of being silently counted as zero cost.
  * Pass-through expenses are recoverable money, shown separately
  * and kept out of the service profit figures.
+ *
+ * R4 (2026-12-22): "invoiced" here means issued (sent/paid, the
+ * BI-1 basis) net of billed pass-through principal — a draft
+ * pass-through invoice must not move profit-vs-invoiced, and once
+ * issued only its markup counts, never the principal. Collected
+ * is net of the principal share of each payment (proportional
+ * allocation) so profit-vs-collected follows the same rule. The
+ * project payload's invoiced_total (budget basis, drafts included)
+ * is a different figure and stays unchanged.
  */
 class ProjectProfitabilityController extends Controller
 {
@@ -105,8 +116,7 @@ class ProjectProfitabilityController extends Controller
         $passSpent = round((float) $passThrough->sum('converted_amount'), 2);
 
         $budget = $project->budget !== null ? round((float) $project->budget, 2) : null;
-        $invoiced = $project->invoicedTotal();
-        $collected = $project->collectedTotal();
+        [$invoiced, $collected] = $this->issuedNetOfPassThrough($project);
         $totalCost = round($timeCost + $internalTotal, 2);
 
         return [
@@ -132,6 +142,40 @@ class ProjectProfitabilityController extends Controller
                 'unbilled_total' => $this->fmt(round($passSpent - $passBilled, 2)),
             ],
         ];
+    }
+
+    /**
+     * Issued (sent/paid) and collected totals net of billed
+     * pass-through principal (R4). Drafts and cancelled invoices
+     * count in neither; hand-written lines with no linked expense
+     * stay fully counted. A payment's principal share is allocated
+     * proportionally to the invoice total.
+     *
+     * @return array{0: float, 1: float} [invoiced, collected]
+     */
+    private function issuedNetOfPassThrough(Project $project): array
+    {
+        $issued = $project->invoices()
+            ->whereIn('status', [Invoice::STATUS_SENT, Invoice::STATUS_PAID])
+            ->withSum('payments', 'amount')
+            ->get();
+        $principal = PassThroughBilling::principalByInvoice($issued);
+
+        $invoiced = 0.0;
+        $collected = 0.0;
+        foreach ($issued as $invoice) {
+            $total = (float) $invoice->total;
+            $principalGross = PassThroughBilling::grossShare(
+                $invoice, $principal[$invoice->id] ?? 0.0);
+            $invoiced += $total - $principalGross;
+
+            $paid = (float) ($invoice->payments_sum_amount ?? 0);
+            $collected += $total > 0.0
+                ? $paid * ($total - $principalGross) / $total
+                : $paid;
+        }
+
+        return [round($invoiced, 2), round($collected, 2)];
     }
 
     private function fmt(float $value): string

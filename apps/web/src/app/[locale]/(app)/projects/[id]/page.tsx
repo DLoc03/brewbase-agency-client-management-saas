@@ -127,6 +127,13 @@ export default function ProjectDetailPage() {
   const [teamError, setTeamError] = useState<string | null>(null);
   const [milestoneError, setMilestoneError] = useState<string | null>(null);
   const [taskError, setTaskError] = useState<string | null>(null);
+  // Portal-visibility toggles in flight (key: `task-<id>` /
+  // `milestone-<id>`), so a double click cannot flip twice.
+  const [visibilityPending, setVisibilityPending] = useState<Set<string>>(new Set());
+  // Bumped after mutations that change the profitability aggregate
+  // (task create/delete, expense save/delete) so the section
+  // refetches instead of showing stale totals until a page reload.
+  const [profitabilityRefresh, setProfitabilityRefresh] = useState(0);
   const [forbidden, setForbidden] = useState(false);
 
   // Client Portal (FE-023)
@@ -453,30 +460,80 @@ export default function ProjectDetailPage() {
         estimated_hours: "",
       });
       await loadTasks();
-      const p = await getProject(id);
+      // Milestone counters (done/total, progress) and the
+      // profitability estimate aggregate derive from tasks, so they
+      // must refetch too — otherwise a milestone keeps showing 0/0
+      // and estimate 0 until a manual reload.
+      const [ms, tl, p] = await Promise.all([
+        listMilestones(id),
+        getTimeline(id),
+        getProject(id),
+      ]);
+      setMilestones(ms);
+      setTimeline(tl);
       setProject(p);
+      setProfitabilityRefresh((n) => n + 1);
     } catch (e) {
       setTaskError(e instanceof Error ? e.message : t("errors.createFailed"));
     }
   };
 
+  // Portal-visibility eye toggles. Optimistic: the icon flips on
+  // click and reverts with a visible error if the PATCH fails,
+  // instead of depending solely on the response payload (a response
+  // missing client_visible previously wrote `undefined`, which the
+  // `!== false` render reads as visible — the click looked dead).
   const handleToggleTaskVisibility = async (task: Task) => {
-    const next = !(task.client_visible !== false);
+    const key = `task-${task.id}`;
+    if (visibilityPending.has(key)) return;
+    const previous = task.client_visible !== false;
+    const next = !previous;
+    setVisibilityPending((prev) => new Set(prev).add(key));
+    setTaskError(null);
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, client_visible: next } : t)));
     try {
       const updated = await updateTask(task.id, { client_visible: next });
-      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, client_visible: updated.client_visible } : t)));
+      setTasks((prev) =>
+        prev.map((t) =>
+          t.id === task.id ? { ...t, client_visible: updated.client_visible ?? next } : t
+        )
+      );
     } catch (e) {
+      setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, client_visible: previous } : t)));
       setTaskError(e instanceof Error ? e.message : t("errors.updateFailed"));
+    } finally {
+      setVisibilityPending((prev) => {
+        const copy = new Set(prev);
+        copy.delete(key);
+        return copy;
+      });
     }
   };
 
   const handleToggleMilestoneVisibility = async (m: Milestone) => {
-    const next = !(m.client_visible !== false);
+    const key = `milestone-${m.id}`;
+    if (visibilityPending.has(key)) return;
+    const previous = m.client_visible !== false;
+    const next = !previous;
+    setVisibilityPending((prev) => new Set(prev).add(key));
+    setMilestoneError(null);
+    setMilestones((prev) => prev.map((x) => (x.id === m.id ? { ...x, client_visible: next } : x)));
     try {
       const updated = await updateMilestone(id, m.id, { client_visible: next });
-      setMilestones((prev) => prev.map((x) => (x.id === m.id ? { ...x, client_visible: updated.client_visible } : x)));
+      setMilestones((prev) =>
+        prev.map((x) =>
+          x.id === m.id ? { ...x, client_visible: updated.client_visible ?? next } : x
+        )
+      );
     } catch (e) {
+      setMilestones((prev) => prev.map((x) => (x.id === m.id ? { ...x, client_visible: previous } : x)));
       setMilestoneError(e instanceof Error ? e.message : t("errors.updateFailed"));
+    } finally {
+      setVisibilityPending((prev) => {
+        const copy = new Set(prev);
+        copy.delete(key);
+        return copy;
+      });
     }
   };
 
@@ -485,8 +542,15 @@ export default function ProjectDetailPage() {
     try {
       await deleteTask(taskId);
       await loadTasks();
-      const p = await getProject(id);
+      const [ms, tl, p] = await Promise.all([
+        listMilestones(id),
+        getTimeline(id),
+        getProject(id),
+      ]);
+      setMilestones(ms);
+      setTimeline(tl);
       setProject(p);
+      setProfitabilityRefresh((n) => n + 1);
     } catch (e) {
       setTaskError(e instanceof Error ? e.message : t("errors.deleteFailed"));
     }
@@ -753,12 +817,15 @@ export default function ProjectDetailPage() {
       </section>
 
       {/* RC-3 (FE-049): profitability + project expenses. */}
-      {canViewProfitability && <ProjectProfitabilitySection projectId={id} />}
+      {canViewProfitability && (
+        <ProjectProfitabilitySection projectId={id} refreshKey={profitabilityRefresh} />
+      )}
       {canViewExpenses && (
         <ProjectExpensesSection
           projectId={id}
           baseCurrency={currency}
           canManage={canManageExpenses}
+          onChanged={() => setProfitabilityRefresh((n) => n + 1)}
         />
       )}
       {canCreateInvoice && <ProjectUnbilledSection projectId={id} />}
@@ -928,9 +995,14 @@ export default function ProjectDetailPage() {
                     <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
-                      disabled={!canManageMilestones}
-                      onClick={() => handleToggleMilestoneVisibility(m)}
-                      title={t("portal.clientVisible")}
+                      disabled={!canManageMilestones || visibilityPending.has(`milestone-${m.id}`)}
+                      aria-pressed={m.client_visible !== false}
+                      aria-label={m.client_visible !== false ? t("portal.clientHidden") : t("portal.clientVisible")}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleMilestoneVisibility(m);
+                      }}
+                      title={m.client_visible !== false ? t("portal.clientHidden") : t("portal.clientVisible")}
                       className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50"
                     >
                       <Icon name={m.client_visible !== false ? "eye" : "eye-off"} className="h-4 w-4" />
@@ -1113,12 +1185,14 @@ export default function ProjectDetailPage() {
                     render: (task) => (
                       <button
                         type="button"
-                        disabled={!canUpdateTask}
+                        disabled={!canUpdateTask || visibilityPending.has(`task-${task.id}`)}
+                        aria-pressed={task.client_visible !== false}
+                        aria-label={task.client_visible !== false ? t("portal.clientHidden") : t("portal.clientVisible")}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleToggleTaskVisibility(task);
                         }}
-                        title={t("portal.clientVisible")}
+                        title={task.client_visible !== false ? t("portal.clientHidden") : t("portal.clientVisible")}
                         className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent disabled:opacity-50"
                       >
                         <Icon name={task.client_visible !== false ? "eye" : "eye-off"} className="h-4 w-4" />
@@ -1177,10 +1251,19 @@ export default function ProjectDetailPage() {
                       {t(`priorities.${task.priority}`)}
                     </span>
                     {canUpdateTask && (
-                      <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${task.client_visible !== false ? "bg-slate-100 text-slate-700" : "bg-slate-50 text-slate-400"}`}>
+                      <button
+                        type="button"
+                        disabled={visibilityPending.has(`task-${task.id}`)}
+                        aria-pressed={task.client_visible !== false}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleTaskVisibility(task);
+                        }}
+                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium disabled:opacity-50 ${task.client_visible !== false ? "bg-slate-100 text-slate-700" : "bg-slate-50 text-slate-400"}`}
+                      >
                         <Icon name={task.client_visible !== false ? "eye" : "eye-off"} className="h-3 w-3" />
                         {task.client_visible !== false ? t("portal.clientVisible") : t("portal.clientHidden")}
-                      </span>
+                      </button>
                     )}
                   </div>
                 </div>

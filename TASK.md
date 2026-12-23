@@ -1,18 +1,11 @@
 # TASK.md — Danh sách task theo ID
 Quy tắc ghi file này xem tại `docs/CONVENTIONS.md` mục F.2. Luồng trạng thái: `TODO → IN_PROGRESS → IN_REVIEW → DONE` · nhánh: `BLOCKED`, `REOPEN`.
-## FE-069 — Ổn định hiển thị khi chuyển trang: skeleton đúng hình hiện ngay, thanh tiến trình, giữ tab BI (DEC-046, 2026-12-23)
-- Assignee: Muse · Level: L2 · Status: IN_REVIEW
-- Branch: feat/ui-loading-stability · PR: —
-- Blocked by: —
-- Nguồn: nghiệm thu 2026-12-23 — chuyển trang dữ liệu "nhảy ra" kiểu Flash và UI bị đẩy dù request nhanh; rà soát chuyển trang cùng ngày.
-- Phạm vi: `useColdSkeleton` hiện ngay khi tải lạnh/chuyển trang cho 32 trang/section (ngưỡng 200ms chỉ còn tải lại tại chỗ); skeleton dùng chung `SkeletonStatRow`/`SkeletonTableCard`/`SkeletonTabBody`/`SkeletonDetailPage`/`SkeletonListPage`; nâng skeleton Phân tích kinh doanh (3 tab), Bảng điều khiển, Báo cáo doanh thu bỏ khối xám chung; bổ sung skeleton chi tiết khách hàng/lead/hoá đơn/task/nhóm/thành viên và danh sách lead/nhóm/lời mời (giữ dòng cũ khi tải lại); `loading.tsx` Workspace/Portal/Platform Console; thanh tiến trình mảnh + reset cuộn vùng chính (quay lại/tiến giữ vị trí) + `scrollbar-gutter: stable`; tab Phân tích kinh doanh đã tải giữ nguyên trạng thái. Không cache số liệu tiền phía trình duyệt, không migration, không i18n mới.
-- Acceptance Criteria: tsc + Vitest + next build PASS; parity EN = VI không đổi; nghiệm thu bằng mắt chuyển Dashboard ↔ Phân tích kinh doanh ↔ Dự án ↔ chi tiết không thành phần nào đổi vị trí khi dữ liệu về.
 ## BI-100 — Lát 0 hoàn thiện BI: từ điển chỉ số, thống nhất đã xuất, chống xuất trùng (DEC-045, 2026-12-23)
 - Assignee: Muse · Level: L2 · Status: IN_REVIEW
-- Branch: feat/BI-100-metric-dictionary-lat0 · PR: —
+- Branch: feat/BI-100-metric-dictionary-lat0 · PR: #263
 - Blocked by: — (FIX-095 PR #262 đã merge)
 - Nguồn: kế hoạch lớn hoàn thiện BI thật sự trước Chatbot chốt 2026-12-23, tám câu hỏi theo mặc định, cộng P0 toàn vẹn dữ liệu từ báo cáo đối chiếu nghiệp vụ agency.
-- Phạm vi: `docs/METRIC_DICTIONARY.md` là nguồn định nghĩa dùng chung; doanh thu đã xuất thống nhất sent/paid ở Báo cáo doanh thu/dự án/khách hàng, Dashboard, payload dự án và BI, nháp tách riêng kèm cột `draft` trong CSV; lợi nhuận dự án gắn `profit_complete` và báo giờ/chi hộ chưa liên kết hoá đơn (`unbilled`); hoá đơn tạo tay trả `meta.unbilled_records` và màn hình hoá đơn/lợi nhuận cảnh báo số tiền chưa liên kết để chống xuất trùng; giao diện cột Nháp ở Báo cáo, dòng nháp ở đối chiếu ngân sách, chip Lợi nhuận chưa đầy đủ; i18n EN = VI; không migration.
+- Phạm vi: huỷ hoá đơn đã gửi chưa thanh toán giải phóng giờ/chi hộ về chưa billed kèm migration gỡ dữ liệu đã huỷ cũ (bổ sung nghiệm thu 2026-12-23); `docs/METRIC_DICTIONARY.md` là nguồn định nghĩa dùng chung; doanh thu đã xuất thống nhất sent/paid ở Báo cáo doanh thu/dự án/khách hàng, Dashboard, payload dự án và BI, nháp tách riêng kèm cột `draft` trong CSV; lợi nhuận dự án gắn `profit_complete` và báo giờ/chi hộ chưa liên kết hoá đơn (`unbilled`); hoá đơn tạo tay trả `meta.unbilled_records` và màn hình hoá đơn/lợi nhuận cảnh báo số tiền chưa liên kết để chống xuất trùng; giao diện cột Nháp ở Báo cáo, dòng nháp ở đối chiếu ngân sách, chip Lợi nhuận chưa đầy đủ; i18n EN = VI; migration `2026_12_23_100001` gỡ billed cho hoá đơn đã huỷ cũ, máy nghiệm thu chạy `php artisan migrate`.
 - Acceptance Criteria: PHPUnit xanh gồm kịch bản chuẩn 360/220/110 đối chiếu Báo cáo–dự án–khách hàng–CSV; tsc + Vitest xanh; parity EN = VI; nghiệm thu bằng mắt theo checklist Lát 0.
 ## FIX-095 — Refactor sau nghiệm thu tổng: R1–R4, tiền tệ/múi giờ, Portal và các lỗi giao diện (2026-12-22)
 - Assignee: Muse · Level: L2 · Status: IN_REVIEW

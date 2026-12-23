@@ -253,8 +253,13 @@ surface missing snapshots instead of counting them as zero.
 - Release: deleting a draft invoice deletes its line items first,
   so the nullOnDelete marker returns its time entries and
   expenses to unbilled. Editing a draft's items wholesale releases
-  the same way. A sent invoice keeps its records locked; cancel
-  follows the existing Finance flow and does not release.
+  the same way. Cancelling a sent invoice with no payments also
+  releases its records back to unbilled — a cancelled invoice
+  bills nothing, so revenue leaving every metric must not leave
+  the records locked as billed (Lát 0 acceptance, 2026-12-23).
+  The cancelled invoice and its lines stay as the audit trail.
+  Migration `2026_12_23_100001` releases records already stuck on
+  invoices cancelled before this rule.
 
 ## 10. RC-5a scope (BE-032) — Backfill Time Entry Costs
 

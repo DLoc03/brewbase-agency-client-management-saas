@@ -7,7 +7,6 @@ import { useRouter } from "@/i18n/routing";
 import { useAuth } from "@/lib/auth";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
-import { SkeletonDetailPage } from "@/components/ui/Skeleton";
 import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -265,7 +264,9 @@ export default function InvoiceDetailPage() {
 
   if ((authLoading || loading) && !invoice) {
     return (
-      <SkeletonDetailPage />
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      </div>
     );
   }
 

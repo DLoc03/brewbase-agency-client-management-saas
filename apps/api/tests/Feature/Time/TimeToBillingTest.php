@@ -150,7 +150,7 @@ class TimeToBillingTest extends TestCase
         $this->assertNotNull($invoiceId);
     }
 
-    public function test_deleting_draft_releases_records_but_sent_stays_locked(): void
+    public function test_deleting_draft_and_cancelling_sent_release_records(): void
     {
         $owner = $this->makeMembershipUser();
         $project = $this->projectFor($owner);
@@ -167,19 +167,75 @@ class TimeToBillingTest extends TestCase
             $this->assertNull($expense->fresh()->invoice_item_id);
         });
 
-        // Released records bill again; once sent they stay locked.
+        // Released records bill again; sending locks them, and
+        // cancelling the sent invoice (no payments) releases them
+        // again — a cancelled invoice bills nothing, so its records
+        // must return to unbilled instead of staying locked forever
+        // (Lát 0 acceptance, 2026-12-23).
         $invoiceId = $this->as($owner)->postJson("/api/v1/projects/{$project->id}/unbilled/invoice", [])
             ->assertCreated()->json('data.id');
         $this->as($owner)->postJson("/api/v1/invoices/{$invoiceId}/send")->assertOk();
         $this->as($owner)->postJson("/api/v1/invoices/{$invoiceId}/cancel")->assertOk();
 
-        Tenant::run($owner->agency_id, function () use ($entry, $expense) {
+        Tenant::run($owner->agency_id, function () use ($entry, $expense, $invoiceId) {
+            $this->assertNull($entry->fresh()->invoice_item_id);
+            $this->assertNull($expense->fresh()->invoice_item_id);
+            // History stays: the cancelled invoice keeps its lines.
+            $cancelled = Invoice::findOrFail($invoiceId);
+            $this->assertSame(Invoice::STATUS_CANCELLED, $cancelled->status);
+            $this->assertSame(2, $cancelled->items()->count());
+        });
+
+        // Everything is unbilled again and can be re-invoiced; the
+        // anti-double-billing guard still applies to the new draft.
+        $this->as($owner)->getJson("/api/v1/projects/{$project->id}/unbilled")
+            ->assertOk()
+            ->assertJsonPath('data.totals.total', '1050000.00');
+        $this->as($owner)->getJson("/api/v1/projects/{$project->id}/profitability")
+            ->assertOk()
+            ->assertJsonPath('data.money.invoiced_total', '0.00')
+            ->assertJsonPath('data.money.pass_through.billed_total', '0.00')
+            ->assertJsonPath('data.money.pass_through.unbilled_total', '500000.00')
+            ->assertJsonPath('data.money.unbilled.has_unbilled', true);
+        $this->as($owner)->postJson("/api/v1/projects/{$project->id}/unbilled/invoice", [])
+            ->assertCreated();
+        $this->as($owner)->postJson("/api/v1/projects/{$project->id}/unbilled/invoice", [])
+            ->assertStatus(422)
+            ->assertJsonPath('error.code', 'BILLING_NOTHING_SELECTED');
+    }
+
+    public function test_migration_releases_records_stuck_on_cancelled_invoices(): void
+    {
+        $owner = $this->makeMembershipUser();
+        $project = $this->projectFor($owner);
+        $entry = $this->entry($owner, $project);
+        $expense = $this->expense($owner, $project);
+
+        $invoiceId = $this->as($owner)->postJson("/api/v1/projects/{$project->id}/unbilled/invoice", [])
+            ->assertCreated()->json('data.id');
+        $this->as($owner)->postJson("/api/v1/invoices/{$invoiceId}/send")->assertOk();
+
+        // Simulate pre-fix data: cancelled in the database while the
+        // billed links were never released.
+        Tenant::run($owner->agency_id, function () use ($invoiceId, $entry, $expense) {
+            Invoice::findOrFail($invoiceId)
+                ->forceFill(['status' => Invoice::STATUS_CANCELLED])->save();
             $this->assertNotNull($entry->fresh()->invoice_item_id);
             $this->assertNotNull($expense->fresh()->invoice_item_id);
         });
+
+        $migration = require database_path(
+            'migrations/2026_12_23_100001_release_billed_records_of_cancelled_invoices.php');
+        $migration->up();
+
+        Tenant::run($owner->agency_id, function () use ($entry, $expense, $invoiceId) {
+            $this->assertNull($entry->fresh()->invoice_item_id);
+            $this->assertNull($expense->fresh()->invoice_item_id);
+            $this->assertSame(2, Invoice::findOrFail($invoiceId)->items()->count());
+        });
         $this->as($owner)->getJson("/api/v1/projects/{$project->id}/unbilled")
             ->assertOk()
-            ->assertJsonPath('data.totals.total', '0.00');
+            ->assertJsonPath('data.totals.total', '1050000.00');
     }
 
     public function test_missing_rate_and_ineligible_selection_refused(): void

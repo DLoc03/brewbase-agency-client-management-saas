@@ -10,7 +10,7 @@ import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, SkeletonTableCard, useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
 import {
   getRevenueReport,
   revenueExportUrl,
@@ -222,7 +222,7 @@ function RevenueTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
+  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -301,7 +301,9 @@ function RevenueTab({
 
       {loading && !hasLoaded ? (
         showSkeleton ? (
-          <SkeletonTableCard rows={6} columns={3} />
+          <div className="rounded-card bg-card p-4 shadow-soft">
+            <Skeleton className="h-40 w-full" />
+          </div>
         ) : (
           <div className="min-h-[240px]" />
         )
@@ -423,7 +425,7 @@ function ProjectsTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
+  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
 
   return (
     <div className="space-y-4">
@@ -667,7 +669,7 @@ function ClientsTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
+  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
 
   return (
     <div className="space-y-4">

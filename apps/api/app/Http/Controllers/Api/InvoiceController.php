@@ -12,6 +12,8 @@ use App\Models\Invoice;
 use App\Support\InvoicePdf;
 use App\Support\Notifier;
 use App\Models\Project;
+use App\Models\ProjectExpense;
+use App\Models\TimeEntry;
 use App\Support\Tenant;
 use App\Support\UnbilledRecords;
 use Illuminate\Http\JsonResponse;
@@ -188,8 +190,8 @@ class InvoiceController extends Controller
         // Deleting the draft deletes its line items first: the
         // nullOnDelete FK on time_entries/project_expenses then
         // releases any billed records back to unbilled (BE-031,
-        // DEC-041 RC-4). A sent invoice never reaches here, so its
-        // records stay locked through the cancel flow.
+        // DEC-041 RC-4). Cancelling a sent invoice releases them
+        // the same way (see cancel()).
         DB::transaction(function () use ($invoice) {
             $invoice->items()->delete();
             $invoice->delete();
@@ -230,7 +232,23 @@ class InvoiceController extends Controller
             throw new ApiException('CANNOT_CANCEL_INVOICE', 422);
         }
 
-        $invoice->forceFill(['status' => Invoice::STATUS_CANCELLED])->save();
+        DB::transaction(function () use ($invoice) {
+            $invoice->forceFill(['status' => Invoice::STATUS_CANCELLED])->save();
+
+            // A cancelled invoice bills nothing: release the linked
+            // time entries / pass-through expenses back to unbilled
+            // so they can be invoiced again, exactly like deleting
+            // a draft. The invoice and its line items stay as the
+            // audit trail; only the billed link is cleared. Without
+            // this, revenue dropped out of every metric while the
+            // records stayed locked as billed forever (found in
+            // Lát 0 acceptance, 2026-12-23).
+            $itemIds = $invoice->items()->pluck('id');
+            TimeEntry::query()->whereIn('invoice_item_id', $itemIds)
+                ->update(['invoice_item_id' => null]);
+            ProjectExpense::query()->whereIn('invoice_item_id', $itemIds)
+                ->update(['invoice_item_id' => null]);
+        });
 
         // BE-009 (docs/WORKFLOW_CONTRACT.md section 4): the invoice
         // creator hears about the Sent -> Cancelled transition.

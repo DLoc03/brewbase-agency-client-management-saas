@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
-import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
 import { priorityBadgeClass, statusBadgeClass } from "@/lib/status-colors";
 import { formatMoney } from "@/lib/currency";
 import { formatMinutes } from "@/lib/time/api";
@@ -216,7 +216,7 @@ export default function ProjectDetailPage() {
   }, [isLoading, session, router]);
 
   // First-load skeleton follows the DEC-021 timing (appears only after ~200 ms).
-  const showSkeleton = useColdSkeleton(loading && !project);
+  const showSkeleton = useDelayedSkeleton(loading && !project);
 
   const loadAll = async () => {
     setLoading(true);

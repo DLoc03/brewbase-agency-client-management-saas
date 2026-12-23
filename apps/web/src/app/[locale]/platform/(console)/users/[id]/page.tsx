@@ -13,7 +13,7 @@ import { Link, useRouter } from "@/i18n/routing";
 import { Icon } from "@/components/shell/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { DataTable } from "@/components/ui/DataTable";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   deactivatePlatformUser,
@@ -148,7 +148,7 @@ export default function PlatformUserDetailPage({ params }: { params: Promise<{ i
     void load();
   }, [session, authLoading, canView, load]);
 
-  const showSkeleton = useDelayedSkeleton(!user && !error && (authLoading || loading));
+  const showSkeleton = useColdSkeleton(!user && !error && (authLoading || loading));
 
   const roleLabel = (role: string) =>
     STAFF_ROLES.includes(role) ? tAgency(`staffRoles.${role}` as never) : role;

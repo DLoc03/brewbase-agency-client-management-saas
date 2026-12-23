@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonDetailPage } from "@/components/ui/Skeleton";
 import { Avatar } from "@/components/ui/Avatar";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
@@ -335,7 +336,7 @@ export default function ClientDetailPage() {
     iso ? new Date(iso).toLocaleDateString(locale) : t("portal.never");
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">{c("loading")}</p>;
+    return <SkeletonDetailPage />;
   }
 
   if (!client) {

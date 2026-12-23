@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter as useI18nRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonDetailPage } from "@/components/ui/Skeleton";
 import { Avatar } from "@/components/ui/Avatar";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
@@ -203,9 +204,7 @@ export default function MemberDetailPage() {
 
   if (isLoading || !session) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
+      <SkeletonDetailPage />
     );
   }
 
@@ -219,9 +218,7 @@ export default function MemberDetailPage() {
       );
     }
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
+      <SkeletonDetailPage />
     );
   }
 

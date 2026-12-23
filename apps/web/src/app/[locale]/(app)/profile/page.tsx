@@ -6,7 +6,7 @@ import { useRouter } from "@/i18n/routing";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { updateProfile, changePassword, uploadAvatar, deleteAvatar } from "@/lib/auth";
 import { AvatarUpload } from "@/components/ui/AvatarUpload";
 
@@ -46,7 +46,7 @@ export default function ProfilePage() {
   const [pwFieldErrors, setPwFieldErrors] = useState<Record<string, string>>({});
   const [pwSaved, setPwSaved] = useState(false);
 
-  const showSkeleton = useDelayedSkeleton(isLoading || !session);
+  const showSkeleton = useColdSkeleton(isLoading || !session);
 
   useEffect(() => {
     if (isLoading) return;

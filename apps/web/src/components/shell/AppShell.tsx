@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { RouteProgress, useMainScrollReset } from "./RouteProgress";
 
 type AppShellProps = {
   children: React.ReactNode;
@@ -10,6 +11,8 @@ type AppShellProps = {
 
 export function AppShell({ children }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useMainScrollReset(mainRef);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -22,6 +25,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+      <RouteProgress />
       {/* Desktop sidebar */}
       <div className="hidden md:flex md:shrink-0">
         <Sidebar />
@@ -45,7 +49,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Main column */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <Topbar onMenuClick={() => setMobileOpen(true)} />
-        <main className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 md:px-6 lg:px-8 2xl:px-12">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto bg-background px-4 py-6 [scrollbar-gutter:stable] md:px-6 lg:px-8 2xl:px-12">
           <div className="w-full space-y-6">{children}</div>
         </main>
       </div>

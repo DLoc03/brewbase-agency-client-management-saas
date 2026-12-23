@@ -11,7 +11,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
-import { SkeletonCardGrid, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import {
   createClient,
@@ -132,7 +132,7 @@ export default function ClientsPage() {
     if (page > lastPage) setPage(lastPage);
   }, [page, lastPage]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const refetching = loading && hasLoaded;
 
   const canCreate = !!session?.user.permissions.includes("clients.create");

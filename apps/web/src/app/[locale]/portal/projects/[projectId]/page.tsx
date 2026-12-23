@@ -13,7 +13,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { PortalCard } from "@/components/portal/PortalCard";
 import { CardIcon } from "@/components/portal/CardIcon";
 import { StatusDot, projectStatusTone, type StatusTone } from "@/components/portal/StatusDot";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { FileVersionsDialog } from "@/components/projects/FileVersionsDialog";
 import { FileCommentsDialog } from "@/components/projects/FileCommentsDialog";
 import {
@@ -214,7 +214,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<PortalProject | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const showSkeleton = useDelayedSkeleton(loading && !project && !loadError);
+  const showSkeleton = useColdSkeleton(loading && !project && !loadError);
 
   const paramTab = searchParams.get("tab");
   const [tab, setTabState] = useState<Tab>(

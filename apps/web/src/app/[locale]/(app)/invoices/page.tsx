@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Forbidden } from "@/components/ui/Forbidden";
-import { useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { useColdSkeleton } from "@/components/ui/Skeleton";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   listInvoicesPage,
@@ -80,7 +80,7 @@ export default function InvoicesPage() {
   const confirmAction = useConfirm();
   // DEC-021 §9: skeleton only for the first/cold load, via the shared hook
   // (same pattern as the Clients/Projects lists).
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<InvoiceStatus | "">("");

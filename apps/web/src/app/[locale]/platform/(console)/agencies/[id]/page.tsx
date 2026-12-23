@@ -14,7 +14,7 @@ import { useRouter } from "@/i18n/routing";
 import { Icon } from "@/components/shell/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { Select } from "@/components/ui/Select";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { SavedConfirmation, useSavedConfirmation } from "@/components/ui/SavedConfirmation";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { statusBadgeClass } from "@/lib/status-colors";
@@ -280,7 +280,7 @@ export default function PlatformAgencyDetailPage({ params }: { params: Promise<{
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [deleteOpen, deleting]);
 
-  const showSkeleton = useDelayedSkeleton(!agency && !error && (authLoading || loading));
+  const showSkeleton = useColdSkeleton(!agency && !error && (authLoading || loading));
 
   if (error) {
     return (

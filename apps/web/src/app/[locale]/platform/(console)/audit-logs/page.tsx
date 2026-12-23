@@ -8,7 +8,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
-import { SkeletonCardGrid, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { listPlatformAuditLogsPage, PLATFORM_AUDIT_ACTIONS, usePlatformAuth } from "@/lib/platform";
 import type { PlatformAuditLog } from "@/lib/platform";
 
@@ -219,7 +219,7 @@ export default function PlatformAuditLogsPage() {
     if (page > lastPage) setPage(lastPage);
   }, [page, lastPage]);
 
-  const showSkeleton = useDelayedSkeleton(!hasLoaded && !error && (authLoading || loading));
+  const showSkeleton = useColdSkeleton(!hasLoaded && !error && (authLoading || loading));
   const refetching = loading && hasLoaded;
 
   const filterOptions = [

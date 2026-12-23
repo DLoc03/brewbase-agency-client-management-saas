@@ -129,6 +129,11 @@
   body {
     overflow-x: hidden;
   }
+  /* DEC-046: reserve the scrollbar gutter so content never shifts
+     sideways when a scrollbar appears or disappears. */
+  html {
+    scrollbar-gutter: stable;
+  }
 }
 
 .portal-backdrop {

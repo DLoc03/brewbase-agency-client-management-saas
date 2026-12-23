@@ -12,7 +12,7 @@ import {
   useSavedConfirmation,
 } from "@/components/ui/SavedConfirmation";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { useColdSkeleton } from "@/components/ui/Skeleton";
 import { CURRENCIES, getTimezones, normalizeTimezone } from "@/lib/settings/currency-timezone";
 import {
   getSettings,
@@ -83,7 +83,7 @@ export default function SettingsPage() {
   const perms = session?.user.permissions ?? [];
   const canEdit = perms.includes("agencies.settings.manage");
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   useEffect(() => {
     if (isLoading) return;

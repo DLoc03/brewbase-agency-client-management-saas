@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonCardGrid } from "@/components/ui/Skeleton";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { Select } from "@/components/ui/Select";
@@ -438,9 +439,9 @@ export default function LeadsPage() {
 
       {/* Pipeline board */}
       <div className="min-h-[320px]">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">{c("loading")}</p>
-        ) : leads.length === 0 ? (
+        {loading && leads.length === 0 ? (
+          <SkeletonCardGrid count={8} />
+        ) : leads.length === 0 && !loading ? (
           <div className="flex min-h-[240px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/50 p-8 text-center">
             <Icon name="users" className="mb-3 h-8 w-8 text-muted-foreground" />
             <h3 className="text-base font-semibold text-foreground">

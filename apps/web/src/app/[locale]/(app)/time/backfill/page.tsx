@@ -9,7 +9,7 @@ import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/lib/auth";
 import { formatMoney } from "@/lib/currency";
 import { useRouter } from "@/i18n/routing";
@@ -134,7 +134,7 @@ export default function BackfillPage() {
     if (session) load();
   }, [session, load]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const resetPage = () => setPage(1);
 
   const pageIds = useMemo(() => rows.map((r) => r.id), [rows]);

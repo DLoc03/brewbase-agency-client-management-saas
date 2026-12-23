@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
-import { SkeletonCardGrid, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { statusBadgeClass } from "@/lib/status-colors";
 import { listPlatformAgenciesPage } from "@/lib/platform";
 import type { PlatformAgency } from "@/lib/platform";
@@ -68,7 +68,7 @@ export default function PlatformAgenciesPage() {
     if (page > lastPage) setPage(lastPage);
   }, [page, lastPage]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const refetching = loading && hasLoaded;
 
   return (

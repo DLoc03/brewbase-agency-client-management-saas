@@ -1,5 +1,6 @@
 "use client";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonDetailPage } from "@/components/ui/Skeleton";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -352,7 +353,7 @@ export default function LeadDetailPage() {
   };
 
   if (loading) {
-    return <p className="text-sm text-muted-foreground">{c("loading")}</p>;
+    return <SkeletonDetailPage />;
   }
 
   if (!lead) {

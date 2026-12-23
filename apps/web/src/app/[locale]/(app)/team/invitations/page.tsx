@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonTableCard } from "@/components/ui/Skeleton";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -184,9 +185,9 @@ export default function InvitationsPage() {
       )}
 
       <div className="min-h-[320px]">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">{c("loading")}</p>
-        ) : invitations.length === 0 ? (
+        {loading && invitations.length === 0 ? (
+          <SkeletonTableCard rows={6} columns={4} />
+        ) : invitations.length === 0 && !loading ? (
           <div className="flex min-h-[240px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/50 p-8 text-center">
             <Icon name="users" className="mb-3 h-8 w-8 text-muted-foreground" />
             <h3 className="text-base font-semibold text-foreground">{t("empty.title")}</h3>

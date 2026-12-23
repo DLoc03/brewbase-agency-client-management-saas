@@ -7,7 +7,7 @@ import { Icon } from "@/components/shell/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
-import { SkeletonCardGrid, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { listPlatformUsersPage, usePlatformAuth } from "@/lib/platform";
 import type { PlatformDirectoryUser, PlatformDirectoryUserStatus } from "@/lib/platform";
 
@@ -142,7 +142,7 @@ export default function PlatformUsersPage() {
     if (page > lastPage) setPage(lastPage);
   }, [page, lastPage]);
 
-  const showSkeleton = useDelayedSkeleton(!hasLoaded && !error && (authLoading || loading));
+  const showSkeleton = useColdSkeleton(!hasLoaded && !error && (authLoading || loading));
   const refetching = loading && hasLoaded;
 
   return (

@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
 import { formatMinutes, getProjectProfitability } from "@/lib/time/api";
 import type { ProjectProfitability } from "@/lib/time/types";
@@ -50,7 +50,7 @@ export function ProjectProfitabilitySection({
     load();
   }, [load, refreshKey]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const money = data?.money;
   const currency = data?.currency || "USD";
   const fmt = (value: string | number | null | undefined) =>

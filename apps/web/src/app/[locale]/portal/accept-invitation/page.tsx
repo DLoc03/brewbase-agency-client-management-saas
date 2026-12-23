@@ -8,7 +8,7 @@ import { Link, useRouter } from "@/i18n/routing";
 import { PortalLoginForm } from "@/components/portal/PortalLoginForm";
 import { Logo } from "@/components/shell/Logo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { usePortalAuth } from "@/lib/portal-auth";
 import { acceptInvitation, previewInvitation } from "@/lib/team/api";
 import type { InvitationPreview } from "@/lib/team/types";
@@ -47,7 +47,7 @@ function PortalAcceptInner() {
   const [password, setPassword] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const showSkeleton = useDelayedSkeleton(loading);
+  const showSkeleton = useColdSkeleton(loading);
 
   useEffect(() => {
     let active = true;

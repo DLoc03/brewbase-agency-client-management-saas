@@ -7,7 +7,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import {
@@ -62,7 +62,7 @@ export default function CapacityPage() {
     if (session) load();
   }, [session, load]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   if (isLoading || !session) {
     return (

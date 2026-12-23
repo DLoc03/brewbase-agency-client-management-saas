@@ -21,6 +21,7 @@ class ClientReportResource extends JsonResource
             'status' => $this->status,
             'projects_count' => (int) ($this->projects_count ?? 0),
             'invoiced_total' => number_format((float) ($this->report_invoiced_total ?? 0), 2, '.', ''),
+            'draft_total' => number_format((float) ($this->report_draft_total ?? 0), 2, '.', ''),
             'collected_total' => number_format((float) ($this->report_collected_total ?? 0), 2, '.', ''),
             'outstanding' => number_format((float) ($this->report_outstanding ?? 0), 2, '.', ''),
         ];

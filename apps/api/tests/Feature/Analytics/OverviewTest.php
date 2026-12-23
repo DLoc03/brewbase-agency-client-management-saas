@@ -87,7 +87,7 @@ class OverviewTest extends TestCase
         Task::factory()->create(['agency_id' => $agencyId, 'project_id' => $active->id, 'status' => Task::STATUS_DONE, 'due_date' => '2026-11-01']);
 
         // Finance: collected 400 this month / 500 last month; a draft
-        // counts toward invoiced, a cancelled invoice does not.
+        // is apart from issued revenue (DEC-045), cancelled nowhere.
         $sent = $this->invoice($owner, ['status' => Invoice::STATUS_SENT, 'issue_date' => '2026-11-03', 'total' => 1000]);
         $this->pay($sent, 400, '2026-11-10');
         $paid = $this->invoice($owner, ['status' => Invoice::STATUS_PAID, 'issue_date' => '2026-10-05', 'total' => 500]);
@@ -117,15 +117,15 @@ class OverviewTest extends TestCase
         $response->assertJsonPath('data.finance.collected_this_month', '400.00');
         $response->assertJsonPath('data.finance.collected_last_month', '500.00');
         $this->assertEquals(-20.0, $response->json('data.finance.collected_delta_percent'));
-        $response->assertJsonPath('data.finance.invoiced_this_month', '1200.00');
+        $response->assertJsonPath('data.finance.invoiced_this_month', '1000.00');
         $response->assertJsonPath('data.finance.outstanding_total', '600.00');
 
         $series = $response->json('data.finance.monthly_series');
         $this->assertCount(6, $series);
         $this->assertSame('2026-06', $series[0]['month']);
-        $this->assertSame(['month' => '2026-06', 'invoiced' => '0.00', 'collected' => '0.00'], $series[0]);
-        $this->assertSame(['month' => '2026-10', 'invoiced' => '500.00', 'collected' => '500.00'], $series[4]);
-        $this->assertSame(['month' => '2026-11', 'invoiced' => '1200.00', 'collected' => '400.00'], $series[5]);
+        $this->assertSame(['month' => '2026-06', 'invoiced' => '0.00', 'draft' => '0.00', 'collected' => '0.00'], $series[0]);
+        $this->assertSame(['month' => '2026-10', 'invoiced' => '500.00', 'draft' => '0.00', 'collected' => '500.00'], $series[4]);
+        $this->assertSame(['month' => '2026-11', 'invoiced' => '1000.00', 'draft' => '200.00', 'collected' => '400.00'], $series[5]);
 
         $this->assertArrayNotHasKey('personal', $response->json('data'));
     }

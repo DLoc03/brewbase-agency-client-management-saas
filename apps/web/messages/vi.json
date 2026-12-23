@@ -821,7 +821,8 @@
       "collected": "Đã thu",
       "remaining": "Còn lại",
       "reconciliationHint": "Số liệu tính lúc đọc; không sửa ngân sách ở đây.",
-      "note": "Invoiced = tổng hoá đơn chưa hủy của dự án; Collected = tổng thanh toán trên những hoá đơn đó."
+      "note": "Đã xuất = hoá đơn đã gửi/đã thanh toán của dự án (nháp hiển thị riêng, không tính); Đã thu = tổng thanh toán trên các hoá đơn đó.",
+      "draft": "Nháp chưa xuất"
     },
     "portal": {
       "portalSection": "Cổng khách hàng",
@@ -1397,7 +1398,8 @@
     },
     "hints": {
       "noProjectsForClient": "Không có dự án nào của khách hàng này."
-    }
+    },
+    "unbilledWarning": "Dự án còn {duration} giờ tính phí ({timeValue}) và {expenses} chi hộ chưa liên kết dòng hoá đơn. Hoá đơn này không tự nhận các bản ghi đó; kiểm tra trước khi xuất thêm để tránh trùng."
   },
   "Notifications": {
     "title": "Thông báo",
@@ -1494,7 +1496,9 @@
         "fromAfterTo": "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.",
         "rangeTooLong": "Khoảng ngày không được vượt quá 24 tháng.",
         "loadFailed": "Không tải được báo cáo."
-      }
+      },
+      "draft": "Nháp (chưa xuất)",
+      "definitionNote": "Đã xuất chỉ gồm hoá đơn đã gửi/đã thanh toán, cùng định nghĩa với Phân tích kinh doanh; hoá đơn nháp hiển thị riêng và không tính vào đã xuất."
     },
     "projects": {
       "title": "Hiệu suất dự án",
@@ -2263,7 +2267,9 @@
       },
       "errors": {
         "loadFailed": "Không tải được lợi nhuận dự án."
-      }
+      },
+      "profitIncomplete": "Lợi nhuận chưa đầy đủ",
+      "unbilledWarning": "Còn {duration} giờ tính phí ({timeValue}) và {expenses} chi hộ chưa liên kết dòng hoá đơn. Hoá đơn tạo tay không tự nhận các bản ghi này, nên chúng vẫn có thể bị xuất hoá đơn lần nữa."
     },
     "billing": {
       "title": "Giờ và chi hộ chưa billed",

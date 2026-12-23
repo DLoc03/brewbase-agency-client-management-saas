@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
@@ -46,7 +46,7 @@ export default function WorkloadPage() {
     })();
   }, [session]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   if (isLoading || !session) {
     return (

@@ -8,7 +8,7 @@ import { Link, useRouter } from "@/i18n/routing";
 import { Logo } from "@/components/shell/Logo";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { LoginForm } from "@/components/auth/LoginForm";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useAuth } from "@/lib/auth";
 import { acceptInvitation, previewInvitation } from "@/lib/team/api";
 import type { InvitationPreview } from "@/lib/team/types";
@@ -48,7 +48,7 @@ function AcceptInvitationInner() {
   const [password, setPassword] = useState("");
   const [accepted, setAccepted] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const showSkeleton = useDelayedSkeleton(loading);
+  const showSkeleton = useColdSkeleton(loading);
 
   useEffect(() => {
     let active = true;

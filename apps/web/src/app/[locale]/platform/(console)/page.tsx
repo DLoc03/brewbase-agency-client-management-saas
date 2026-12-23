@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { Icon } from "@/components/shell/Icon";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { getPlatformOverview, usePlatformAuth } from "@/lib/platform";
 import type { PlatformAgency, PlatformOverview } from "@/lib/platform";
 
@@ -235,7 +235,7 @@ export default function PlatformOverviewPage() {
     }
   }, [session, authLoading, load]);
 
-  const showSkeleton = useDelayedSkeleton(!overview && !error && (authLoading || loading));
+  const showSkeleton = useColdSkeleton(!overview && !error && (authLoading || loading));
 
   return (
     <div className={PAGE} aria-busy={loading || authLoading}>

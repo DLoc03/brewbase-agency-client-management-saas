@@ -9,7 +9,7 @@ import { PortalCard, portalCardClass } from "@/components/portal/PortalCard";
 import { CardIcon } from "@/components/portal/CardIcon";
 import { PhaseBar } from "@/components/portal/PhaseBar";
 import { StatusDot, projectStatusTone } from "@/components/portal/StatusDot";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { PortalLanding } from "@/components/portal/PortalLanding";
 import { formatMoney } from "@/lib/currency";
 import { ApprovalDueChip } from "@/components/projects/ApprovalDueChip";
@@ -156,7 +156,7 @@ export default function PortalDashboardPage() {
   const [milestones, setMilestones] = useState<Record<number, PortalMilestone[] | null>>({});
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const showSkeleton = useDelayedSkeleton(loading && !data && !error);
+  const showSkeleton = useColdSkeleton(loading && !data && !error);
 
   // FIX-072: no page-level guard here. `/portal` is public (FE-034):
   // no session → <PortalLanding/>, session → overview. Protection for

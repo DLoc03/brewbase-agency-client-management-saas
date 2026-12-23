@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PlatformSidebar } from "@/components/platform/PlatformSidebar";
 import { Icon } from "@/components/shell/Icon";
 import { useTranslations } from "next-intl";
+import { RouteProgress, useMainScrollReset } from "@/components/shell/RouteProgress";
 
 export default function PlatformConsoleLayout({ children }: { children: ReactNode }) {
   const t = useTranslations("Platform");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useMainScrollReset(mainRef);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -20,6 +23,7 @@ export default function PlatformConsoleLayout({ children }: { children: ReactNod
 
   return (
     <div className="flex h-dvh overflow-hidden bg-slate-50 text-slate-900">
+      <RouteProgress />
       {/* Desktop sidebar */}
       <div className="hidden md:flex md:shrink-0">
         <PlatformSidebar />
@@ -54,7 +58,7 @@ export default function PlatformConsoleLayout({ children }: { children: ReactNod
           <span className="text-sm font-semibold text-slate-800">{t("brand")}</span>
         </div>
 
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           {children}
         </main>
       </div>

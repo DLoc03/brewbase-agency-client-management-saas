@@ -57,14 +57,15 @@ Tài liệu ràng buộc cho mọi công việc Frontend của dự án, theo DE
 - Các điểm 2–6 chỉ kiểm chứng đáng tin bằng mắt: agent làm FE tự kiểm ở nhiều bề rộng và nhiều trạng thái dữ liệu (có dữ liệu, rỗng, lỗi) trước khi báo cáo, và nêu rõ đã kiểm ở những bề rộng/trạng thái nào.
 - Chủ dự án nghiệm thu UI trực tiếp; phản hồi của chủ dự án tại nghiệm thu là tín hiệu chính để sửa các vấn đề thị giác mà kiểm thử tự động không bắt được.
 
-## 9. Trạng thái tải và skeleton (DEC-021, chủ dự án chốt 2026-11-26)
+## 9. Trạng thái tải và skeleton (DEC-021, sửa thời điểm hiển thị bởi DEC-046, chủ dự án chốt 2026-12-23)
 
 - Mọi vùng render dữ liệu từ API phải có skeleton khi tải lần đầu hoặc chuyển trang lạnh. Skeleton là **bản sao hình học** của nội dung thật (cùng khung thẻ / dòng, cùng chiều cao, cùng vị trí avatar và chip) để khi dữ liệu về, nội dung thay tại chỗ và layout không xê dịch.
 - Số lượng skeleton **cố định theo thiết kế** (bằng pageSize của danh sách, hoặc đủ lấp màn hình đầu tiên) — không phụ thuộc vào số bản ghi response trả về.
-- Thời điểm hiển thị: chỉ hiện skeleton khi việc tải kéo dài hơn ~200ms (tránh "nháy skeleton" khi dữ liệu về nhanh); một khi đã hiện thì giữ tối thiểu ~300–400ms trước khi thay bằng dữ liệu (tránh chớp tắt). KHÔNG giữ dữ liệu thật lại thêm sau khi dữ liệu đã về.
-- Đổi filter, phân trang, tải lại tại chỗ: **giữ dữ liệu cũ hiển thị** (cơ chế placeholderData của TanStack Query) kèm một chỉ dấu tải nhẹ — không thay toàn bộ bằng skeleton.
+- Thời điểm hiển thị (DEC-046): tải lần đầu/chuyển trang lạnh hiện skeleton đúng hình **ngay từ khung hình đầu tiên** (`useColdSkeleton`) — khoảng chờ trống thấp hơn nội dung thật khiến dữ liệu "nhảy ra" và đẩy các thành phần phía dưới, mắt thường vẫn nhận ra dù request dưới 200ms; skeleton cùng hình học không đẩy được layout dù dữ liệu về nhanh. Ngưỡng ~200ms + giữ tối thiểu ~350ms (`useDelayedSkeleton`) chỉ còn áp cho tải lại tại chỗ. KHÔNG giữ dữ liệu thật lại thêm sau khi dữ liệu đã về.
+- Đổi filter, phân trang, tải lại tại chỗ: **giữ dữ liệu cũ hiển thị** kèm một chỉ dấu tải nhẹ — không thay toàn bộ bằng skeleton. Tab đã tải giữ nguyên trạng thái khi chuyển qua lại trong cùng trang (tab Phân tích kinh doanh) để quay lại thấy dữ liệu ngay.
+- Chuyển trang có thanh tiến trình mảnh trên cùng và khung trang (`loading.tsx`) cùng hình học hiện ngay khi bấm; vùng cuộn chính về đầu trang khi đổi route (quay lại/tiến giữ vị trí), `scrollbar-gutter: stable` để thanh cuộn xuất hiện không xô nội dung ngang.
 - Hiệu ứng shimmer / pulse của skeleton phải tắt theo `prefers-reduced-motion`.
-- Trang chi tiết cũng phải có skeleton đúng hình khối dữ liệu chính của nó (DEC-022): section chứa table thì dùng skeleton dạng table đúng số cột và bề rộng cột, section chứa item có thanh tiến độ thì skeleton có thanh tiến độ — không dùng các thanh xám chung chung thay cho cấu trúc thật; quy tắc thời gian ~200ms áp dụng như nhau.
+- Trang chi tiết cũng phải có skeleton đúng hình khối dữ liệu chính của nó (DEC-022): section chứa table thì dùng skeleton dạng table đúng số cột và bề rộng cột, section chứa item có thanh tiến độ thì skeleton có thanh tiến độ — không dùng các thanh xám chung chung thay cho cấu trúc thật; quy tắc hiện ngay khi tải lạnh áp dụng như nhau.
 
 ## 10. Vị trí hiển thị lỗi và trạng thái không có quyền (DEC-025, chủ dự án chốt 2026-11-26)
 

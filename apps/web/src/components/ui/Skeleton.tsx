@@ -15,10 +15,22 @@ export function Skeleton({ className = "" }: { className?: string }) {
 }
 
 /**
- * DEC-021 timing: a skeleton appears only when loading lasts
- * longer than ~200 ms (fast loads never flash a skeleton), and
- * once visible it stays for at least ~350 ms so it cannot blink.
- * Returns true while the skeleton should be on screen.
+ * DEC-046 timing, cold load / route change: the geometric skeleton
+ * shows from the first frame. The old ~200 ms wait (DEC-021) left a
+ * low empty placeholder that real content then burst out of,
+ * pushing everything below it. A same-geometry skeleton cannot
+ * push anything, however fast the data returns.
+ */
+export function useColdSkeleton(active: boolean): boolean {
+  return active;
+}
+
+/**
+ * DEC-046 timing, in-place refetch only: a skeleton appears only
+ * when loading lasts longer than ~200 ms, and once visible it
+ * stays for at least ~350 ms so it cannot blink. Cold loads use
+ * useColdSkeleton instead; refetches keep previous data visible
+ * wherever the page supports it.
  */
 export function useDelayedSkeleton(active: boolean, delayMs = 200, minMs = 350): boolean {
   const [show, setShow] = useState(false);
@@ -74,6 +86,97 @@ export function SkeletonCardGrid({ count = 6, variant = "xl3" }: { count?: numbe
       {Array.from({ length: count }).map((_, i) => (
         <SkeletonCard key={i} />
       ))}
+    </div>
+  );
+}
+
+/** Twin of a row of statistic cards (icon disc, label, value, sub-line). */
+export function SkeletonStatRow({ count = 4 }: { count?: number }) {
+  return (
+    <div aria-hidden className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="rounded-card bg-card p-5 shadow-soft">
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="mt-4 h-8 w-20" />
+          <Skeleton className="mt-2 h-3 w-28" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Twin of a data table inside a card: header row plus body rows. */
+export function SkeletonTableCard({ rows = 6, columns = 5 }: { rows?: number; columns?: number }) {
+  return (
+    <div aria-hidden className="overflow-hidden rounded-card bg-card shadow-soft">
+      <div className="flex gap-4 bg-slate-50/60 px-4 py-3">
+        {Array.from({ length: columns }).map((_, c) => (
+          <Skeleton key={c} className="h-3 flex-1" />
+        ))}
+      </div>
+      <div className="divide-y divide-slate-100">
+        {Array.from({ length: rows }).map((_, r) => (
+          <div key={r} className="flex gap-4 px-4 py-3">
+            {Array.from({ length: columns }).map((_, c) => (
+              <Skeleton key={c} className={`h-4 flex-1 ${c === 0 ? "max-w-[40%]" : ""}`} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Twin of an insights/report tab body: stat row above a table card. */
+export function SkeletonTabBody() {
+  return (
+    <div aria-hidden className="space-y-4">
+      <SkeletonStatRow count={4} />
+      <SkeletonTableCard rows={6} columns={5} />
+    </div>
+  );
+}
+
+/** Twin of a detail page: back link, title, meta line, stats, sections. */
+export function SkeletonDetailPage() {
+  return (
+    <div aria-hidden className="space-y-6">
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-7 w-72 max-w-full" />
+        <Skeleton className="h-4 w-48" />
+      </div>
+      <SkeletonStatRow count={4} />
+      <div className="rounded-card bg-card p-5 shadow-soft">
+        <Skeleton className="h-5 w-40" />
+        <div className="mt-4 space-y-3">
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+      </div>
+      <SkeletonTableCard rows={5} columns={4} />
+    </div>
+  );
+}
+
+/** Twin of a list page: title, filter bar, table card. */
+export function SkeletonListPage() {
+  return (
+    <div aria-hidden className="space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-10 w-32 rounded-lg" />
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Skeleton className="h-10 w-64 max-w-full rounded-lg" />
+        <Skeleton className="h-10 w-40 rounded-lg" />
+        <Skeleton className="h-10 w-40 rounded-lg" />
+      </div>
+      <SkeletonTableCard rows={8} columns={5} />
     </div>
   );
 }

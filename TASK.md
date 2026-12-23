@@ -1,5 +1,12 @@
 # TASK.md — Danh sách task theo ID
 Quy tắc ghi file này xem tại `docs/CONVENTIONS.md` mục F.2. Luồng trạng thái: `TODO → IN_PROGRESS → IN_REVIEW → DONE` · nhánh: `BLOCKED`, `REOPEN`.
+## FE-069 — Ổn định hiển thị khi chuyển trang: skeleton đúng hình hiện ngay, thanh tiến trình, giữ tab BI (DEC-046, 2026-12-23)
+- Assignee: Muse · Level: L2 · Status: IN_REVIEW
+- Branch: feat/ui-loading-stability · PR: —
+- Blocked by: —
+- Nguồn: nghiệm thu 2026-12-23 — chuyển trang dữ liệu "nhảy ra" kiểu Flash và UI bị đẩy dù request nhanh; rà soát chuyển trang cùng ngày.
+- Phạm vi: `useColdSkeleton` hiện ngay khi tải lạnh/chuyển trang cho 32 trang/section (ngưỡng 200ms chỉ còn tải lại tại chỗ); skeleton dùng chung `SkeletonStatRow`/`SkeletonTableCard`/`SkeletonTabBody`/`SkeletonDetailPage`/`SkeletonListPage`; nâng skeleton Phân tích kinh doanh (3 tab), Bảng điều khiển, Báo cáo doanh thu bỏ khối xám chung; bổ sung skeleton chi tiết khách hàng/lead/hoá đơn/task/nhóm/thành viên và danh sách lead/nhóm/lời mời (giữ dòng cũ khi tải lại); `loading.tsx` Workspace/Portal/Platform Console; thanh tiến trình mảnh + reset cuộn vùng chính (quay lại/tiến giữ vị trí) + `scrollbar-gutter: stable`; tab Phân tích kinh doanh đã tải giữ nguyên trạng thái. Không cache số liệu tiền phía trình duyệt, không migration, không i18n mới.
+- Acceptance Criteria: tsc + Vitest + next build PASS; parity EN = VI không đổi; nghiệm thu bằng mắt chuyển Dashboard ↔ Phân tích kinh doanh ↔ Dự án ↔ chi tiết không thành phần nào đổi vị trí khi dữ liệu về.
 ## FIX-095 — Refactor sau nghiệm thu tổng: R1–R4, tiền tệ/múi giờ, Portal và các lỗi giao diện (2026-12-22)
 - Assignee: Muse · Level: L2 · Status: IN_REVIEW
 - Branch: fix/FIX-095-acceptance-refactor · PR: —

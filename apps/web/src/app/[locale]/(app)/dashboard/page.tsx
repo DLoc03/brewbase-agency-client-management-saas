@@ -7,7 +7,7 @@ import { useRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { HelpHint } from "@/components/ui/HelpHint";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTableCard, useColdSkeleton } from "@/components/ui/Skeleton";
 import { getAnalyticsOverview } from "@/lib/analytics/api";
 import type { AnalyticsOverview } from "@/lib/analytics/types";
 import { statusBadgeClass } from "@/lib/status-colors";
@@ -27,7 +27,7 @@ export default function DashboardPage() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   useEffect(() => {
     if (!isLoading && !session) router.replace("/login");
@@ -103,8 +103,13 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
-            <div className="rounded-card bg-card p-5 shadow-soft">
-              <Skeleton className="h-40 w-full" />
+            <div className="space-y-3">
+              <Skeleton className="h-5 w-40" />
+              <SkeletonTableCard rows={4} columns={4} />
+            </div>
+            <div className="space-y-3">
+              <Skeleton className="h-5 w-40" />
+              <SkeletonTableCard rows={4} columns={4} />
             </div>
           </div>
         ) : (

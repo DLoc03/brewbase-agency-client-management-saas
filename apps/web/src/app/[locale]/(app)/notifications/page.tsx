@@ -8,7 +8,7 @@ import { Icon } from "@/components/shell/Icon";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { useColdSkeleton } from "@/components/ui/Skeleton";
 import {
   listNotifications,
   markNotificationRead,
@@ -40,7 +40,7 @@ export default function NotificationsPage() {
   const [lastPage, setLastPage] = useState(1);
   const [count, setCount] = useState(0);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const refetching = loading && hasLoaded;
 
   const load = useCallback(async () => {

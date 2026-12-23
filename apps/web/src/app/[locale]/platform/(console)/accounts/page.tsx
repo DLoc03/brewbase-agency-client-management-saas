@@ -17,7 +17,7 @@ import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Select } from "@/components/ui/Select";
-import { SkeletonCardGrid, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   createPlatformAccount,
@@ -142,7 +142,7 @@ export default function PlatformAccountsPage() {
     if (page > lastPage) setPage(lastPage);
   }, [page, lastPage]);
 
-  const showSkeleton = useDelayedSkeleton(!hasLoaded && !error && (authLoading || loading));
+  const showSkeleton = useColdSkeleton(!hasLoaded && !error && (authLoading || loading));
   const refetching = loading && hasLoaded;
 
   const localizedActionError = useCallback(

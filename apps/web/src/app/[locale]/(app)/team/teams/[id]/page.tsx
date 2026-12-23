@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { Select } from "@/components/ui/Select";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonDetailPage } from "@/components/ui/Skeleton";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
@@ -125,9 +126,7 @@ export default function TeamDetailPage() {
 
   if (isLoading || !session) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
+      <SkeletonDetailPage />
     );
   }
 
@@ -141,9 +140,7 @@ export default function TeamDetailPage() {
       );
     }
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
+      <SkeletonDetailPage />
     );
   }
 

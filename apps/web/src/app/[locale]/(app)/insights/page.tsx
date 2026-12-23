@@ -20,7 +20,7 @@ import { ApprovalsTab } from "@/components/insights/ApprovalsTab";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Select } from "@/components/ui/Select";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTabBody } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
 import { statusBadgeClass } from "@/lib/status-colors";
 import {
@@ -196,15 +196,8 @@ function DraftBanner({
 }
 
 function LoadingBlock({ loading }: { loading: boolean }) {
-  const showSkeleton = useDelayedSkeleton(loading);
   if (!loading) return null;
-  return showSkeleton ? (
-    <div className="rounded-card bg-card p-5 shadow-soft">
-      <Skeleton className="h-40 w-full" />
-    </div>
-  ) : (
-    <div className="min-h-[240px]" />
-  );
+  return <SkeletonTabBody />;
 }
 
 function ErrorBlock({ message }: { message: string | null }) {
@@ -1339,6 +1332,13 @@ export default function InsightsPage() {
   const c = useTranslations("Common");
   const [hiddenTabs, setHiddenTabs] = useState<Set<TabKey>>(new Set());
   const [activeTab, setActiveTab] = useState<TabKey | undefined>(undefined);
+  // DEC-046: tabs stay mounted once visited, so switching back
+  // shows the loaded data immediately instead of a cold skeleton.
+  const [visitedTabs, setVisitedTabs] = useState<Set<TabKey>>(new Set());
+  useEffect(() => {
+    if (!activeTab) return;
+    setVisitedTabs((prev) => (prev.has(activeTab) ? prev : new Set(prev).add(activeTab)));
+  }, [activeTab]);
   const [period, setPeriod] = useState<BiPeriodParams>({});
   const [draftFrom, setDraftFrom] = useState("");
   const [draftTo, setDraftTo] = useState("");
@@ -1369,11 +1369,7 @@ export default function InsightsPage() {
   }, [session, hiddenTabs]);
 
   if (isLoading || !session) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
-    );
+    return <SkeletonTabBody />;
   }
 
   const currency = session.agency.base_currency || "USD";
@@ -1513,34 +1509,40 @@ export default function InsightsPage() {
             ))}
           </div>
 
-          {activeTab === "projects" ? (
-            <ProjectsTab {...tabProps} onForbidden={hideTab("projects")} />
-          ) : activeTab === "clients" ? (
-            <ClientsTab {...tabProps} onForbidden={hideTab("clients")} />
-          ) : activeTab === "cashFlow" ? (
-            <CashFlowTab {...tabProps} onForbidden={hideTab("cashFlow")} />
-          ) : activeTab === "aging" ? (
-            <AgingTab {...tabProps} onForbidden={hideTab("aging")} />
-          ) : activeTab === "productivity" ? (
-            <ProductivityTab
-              period={period}
-              currency={currency}
-              locale={locale}
-              t={t}
-              onForbidden={hideTab("productivity")}
-            />
-          ) : activeTab === "approvals" ? (
-            <ApprovalsTab
-              period={period}
-              currency={currency}
-              locale={locale}
-              timeZone={session.agency.timezone}
-              t={t}
-              onForbidden={hideTab("approvals")}
-            />
-          ) : activeTab === "dataQuality" ? (
-            <DataQualityTab {...tabProps} onForbidden={hideTab("dataQuality")} />
-          ) : null}
+          {allowedTabs
+            .filter((tab) => visitedTabs.has(tab) || tab === activeTab)
+            .map((tab) => (
+              <div key={tab} className={tab === activeTab ? undefined : "hidden"}>
+                {tab === "projects" ? (
+                  <ProjectsTab {...tabProps} onForbidden={hideTab("projects")} />
+                ) : tab === "clients" ? (
+                  <ClientsTab {...tabProps} onForbidden={hideTab("clients")} />
+                ) : tab === "cashFlow" ? (
+                  <CashFlowTab {...tabProps} onForbidden={hideTab("cashFlow")} />
+                ) : tab === "aging" ? (
+                  <AgingTab {...tabProps} onForbidden={hideTab("aging")} />
+                ) : tab === "productivity" ? (
+                  <ProductivityTab
+                    period={period}
+                    currency={currency}
+                    locale={locale}
+                    t={t}
+                    onForbidden={hideTab("productivity")}
+                  />
+                ) : tab === "approvals" ? (
+                  <ApprovalsTab
+                    period={period}
+                    currency={currency}
+                    locale={locale}
+                    timeZone={session.agency.timezone}
+                    t={t}
+                    onForbidden={hideTab("approvals")}
+                  />
+                ) : tab === "dataQuality" ? (
+                  <DataQualityTab {...tabProps} onForbidden={hideTab("dataQuality")} />
+                ) : null}
+              </div>
+            ))}
         </>
       )}
 

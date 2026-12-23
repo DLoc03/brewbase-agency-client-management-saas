@@ -9,7 +9,7 @@ import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { ExpenseDialog } from "@/components/projects/ExpenseDialog";
 import { formatMoney } from "@/lib/currency";
 import { deleteProjectExpense, listProjectExpensesPage } from "@/lib/time/api";
@@ -95,7 +95,7 @@ export function ProjectExpensesSection({
     load();
   }, [load]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   const money = (value: string | number | null | undefined, currency = baseCurrency) =>
     formatMoney(value, currency, locale) ?? "—";

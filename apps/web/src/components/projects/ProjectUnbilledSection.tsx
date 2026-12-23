@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { Icon } from "@/components/shell/Icon";
 import { HelpHint } from "@/components/ui/HelpHint";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
 import {
   formatMinutes,
@@ -80,7 +80,7 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [dialogOpen, generating]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const currency = data?.currency || "USD";
   const fmt = (value: string | number | null | undefined) =>
     formatMoney(value, currency, locale) ?? "—";

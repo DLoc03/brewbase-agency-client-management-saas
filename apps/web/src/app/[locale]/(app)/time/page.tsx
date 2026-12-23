@@ -10,7 +10,7 @@ import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { Pagination } from "@/components/ui/Pagination";
 import { Select } from "@/components/ui/Select";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { TimeEntryDialog } from "@/components/time/TimeEntryDialog";
 import { useAuth } from "@/lib/auth";
@@ -105,7 +105,7 @@ export default function TimePage() {
     if (session) load();
   }, [session, load]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   const resetPage = () => setPage(1);
 

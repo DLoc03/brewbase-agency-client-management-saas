@@ -16,7 +16,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Avatar } from "@/components/ui/Avatar";
 import { Select } from "@/components/ui/Select";
 import { isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTabBody } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
 import {
   formatDeltaPercent,
@@ -91,15 +91,8 @@ function useData<TData>(
 }
 
 function Loading({ loading }: { loading: boolean }) {
-  const show = useDelayedSkeleton(loading);
   if (!loading) return null;
-  return show ? (
-    <div className="rounded-card bg-card p-5 shadow-soft">
-      <Skeleton className="h-40 w-full" />
-    </div>
-  ) : (
-    <div className="min-h-[240px]" />
-  );
+  return <SkeletonTabBody />;
 }
 
 function Stat({

@@ -8,7 +8,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Avatar } from "@/components/ui/Avatar";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { MemberRateDialog } from "@/components/time/MemberRateDialog";
 import { useAuth } from "@/lib/auth";
 import { formatMoney } from "@/lib/currency";
@@ -63,7 +63,7 @@ export default function MemberRatesPage() {
     if (session) load();
   }, [session, load]);
 
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   if (isLoading || !session) {
     return (

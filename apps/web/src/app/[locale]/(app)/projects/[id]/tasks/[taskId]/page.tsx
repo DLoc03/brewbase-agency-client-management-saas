@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter as useI18nRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
+import { SkeletonDetailPage } from "@/components/ui/Skeleton";
 import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Avatar } from "@/components/ui/Avatar";
@@ -233,9 +234,7 @@ export default function TaskDetailPage() {
 
   if (isLoading || !session) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
+      <SkeletonDetailPage />
     );
   }
 
@@ -249,9 +248,7 @@ export default function TaskDetailPage() {
       );
     }
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
-      </div>
+      <SkeletonDetailPage />
     );
   }
 

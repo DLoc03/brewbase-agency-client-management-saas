@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
-import { SkeletonCardGrid, useDelayedSkeleton } from "@/components/ui/Skeleton";
+import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { Pagination } from "@/components/ui/Pagination";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import {
@@ -137,7 +137,7 @@ export default function ProjectsPage() {
   }, [page, lastPage]);
 
   const canCreate = !!session?.user.permissions.includes("projects.create");
-  const showSkeleton = useDelayedSkeleton(loading && !hasLoaded);
+  const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const refetching = loading && hasLoaded;
 
   const canDelete = !!session?.user.permissions.includes("projects.delete");

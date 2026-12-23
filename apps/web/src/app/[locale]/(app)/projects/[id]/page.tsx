@@ -797,6 +797,11 @@ export default function ProjectDetailPage() {
             <p className="font-medium tabular-nums text-blue-700">
               {formatMoney(project.invoiced_total, currency, locale) || "0"}
             </p>
+            {Number(project.draft_total || 0) > 0 && (
+              <p className="text-xs tabular-nums text-muted-foreground">
+                {t("budget.draft")}: {formatMoney(project.draft_total, currency, locale)}
+              </p>
+            )}
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("budget.collected")}</p>

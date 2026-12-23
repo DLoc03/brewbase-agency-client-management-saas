@@ -31,6 +31,7 @@ class ProjectResource extends JsonResource
             'due_date' => $this->due_date?->toDateString(),
             'budget' => $this->budget,
             'invoiced_total' => number_format($invoicedTotal, 2, '.', ''),
+            'draft_total' => number_format($this->draftTotal(), 2, '.', ''),
             'collected_total' => number_format($this->collectedTotal(), 2, '.', ''),
             'remaining_budget' => $this->budget !== null
                 ? number_format(round((float) $this->budget - $invoicedTotal, 2), 2, '.', '')

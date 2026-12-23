@@ -359,6 +359,18 @@ export default function InvoiceDetailPage() {
             <span className="text-sm font-medium text-foreground">{fmtMoney(balanceDue)}</span>
           </div>
         </div>
+        {invoice.unbilled_records?.has_unbilled && (
+          <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              {t("unbilledWarning", {
+                duration: `${Math.floor(invoice.unbilled_records.time_minutes / 60)}h${invoice.unbilled_records.time_minutes % 60 ? ` ${invoice.unbilled_records.time_minutes % 60}m` : ""}`,
+                timeValue: fmtMoney(invoice.unbilled_records.time_value),
+                expenses: fmtMoney(invoice.unbilled_records.expenses_total),
+              })}
+            </span>
+          </div>
+        )}
         {invoice.notes && (
           <p className="text-sm text-muted-foreground">{invoice.notes}</p>
         )}

@@ -33,6 +33,7 @@ class ProjectReportResource extends JsonResource
             'is_overdue' => $this->isOverdue(),
             'budget' => $this->budget,
             'invoiced_total' => number_format($invoicedTotal, 2, '.', ''),
+            'draft_total' => number_format($this->draftTotal(), 2, '.', ''),
             'collected_total' => number_format($this->collectedTotal(), 2, '.', ''),
             'remaining_budget' => $this->budget !== null
                 ? number_format(round((float) $this->budget - $invoicedTotal, 2), 2, '.', '')

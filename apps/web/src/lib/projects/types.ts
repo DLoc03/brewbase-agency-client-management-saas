@@ -36,6 +36,7 @@ export interface Project {
   progress_percent: number | null;
   milestones_count: number | null;
   invoiced_total: string | number | null;
+  draft_total?: string | number | null;
   collected_total: string | number | null;
   remaining_budget: string | number | null;
   members?: ProjectMember[];

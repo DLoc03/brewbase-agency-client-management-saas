@@ -821,7 +821,8 @@
       "collected": "Collected",
       "remaining": "Remaining",
       "reconciliationHint": "Figures computed at read time; budget is not edited here.",
-      "note": "Invoiced = sum of non-cancelled invoices; Collected = sum of payments on those invoices."
+      "note": "Issued = sent/paid project invoices (drafts shown separately, not counted); Collected = payments recorded on those invoices.",
+      "draft": "Draft not issued"
     },
     "portal": {
       "portalSection": "Client Portal",
@@ -1397,7 +1398,8 @@
     },
     "hints": {
       "noProjectsForClient": "No projects belong to this client."
-    }
+    },
+    "unbilledWarning": "The project still has {duration} of billable time ({timeValue}) and {expenses} of pass-through expenses not linked to any invoice line. This invoice does not claim them; check before invoicing again to avoid double billing."
   },
   "Notifications": {
     "title": "Notifications",
@@ -1494,7 +1496,9 @@
         "fromAfterTo": "Start date must be before or equal to the end date.",
         "rangeTooLong": "Date range cannot exceed 24 months.",
         "loadFailed": "Failed to load report."
-      }
+      },
+      "draft": "Draft (not issued)",
+      "definitionNote": "Issued counts sent/paid invoices only, the same definition as Business Insights; draft invoices are shown separately and never count as issued."
     },
     "projects": {
       "title": "Project performance",
@@ -2263,7 +2267,9 @@
       },
       "errors": {
         "loadFailed": "Could not load project profitability."
-      }
+      },
+      "profitIncomplete": "Profit incomplete",
+      "unbilledWarning": "{duration} of billable time ({timeValue}) and {expenses} of pass-through expenses are not linked to any invoice line yet. A hand-written invoice does not claim them, so they can still be invoiced again."
     },
     "billing": {
       "title": "Unbilled time & pass-through",

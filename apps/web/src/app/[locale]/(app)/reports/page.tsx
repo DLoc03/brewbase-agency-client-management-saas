@@ -318,6 +318,9 @@ function RevenueTab({
                     {t("revenue.invoiced")}
                   </th>
                   <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {t("revenue.draft")}
+                  </th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     {t("revenue.collected")}
                   </th>
                 </tr>
@@ -329,6 +332,9 @@ function RevenueTab({
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatMoney(m.invoiced, currency, locale) || "0"}
                     </td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                      {formatMoney(m.draft, currency, locale) || "0"}
+                    </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatMoney(m.collected, currency, locale) || "0"}
                     </td>
@@ -339,6 +345,9 @@ function RevenueTab({
                   <td className="px-4 py-3 text-right tabular-nums">
                     {formatMoney(data.totals.invoiced, currency, locale) || "0"}
                   </td>
+                  <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                    {formatMoney(data.totals.draft, currency, locale) || "0"}
+                  </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {formatMoney(data.totals.collected, currency, locale) || "0"}
                   </td>
@@ -346,6 +355,7 @@ function RevenueTab({
               </tbody>
             </table>
           </div>
+          <p className="text-xs text-muted-foreground">{t("revenue.definitionNote")}</p>
           <div className="rounded-card bg-card p-4 shadow-soft">
             <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t("revenue.outstandingCard")}

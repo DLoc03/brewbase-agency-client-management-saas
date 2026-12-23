@@ -111,10 +111,24 @@ class Project extends Model
      * 6), computed at read time: the sum of this project's live
      * invoice totals, Cancelled invoices excluded.
      */
+    /**
+     * Issued revenue for the project (docs/METRIC_DICTIONARY.md):
+     * sent + paid invoices only. Drafts are not issued revenue and
+     * are reported separately via draftTotal(); cancelled invoices
+     * count nowhere. Same basis as BI-1 and the revenue report.
+     */
     public function invoicedTotal(): float
     {
         return round((float) $this->invoices()
-            ->where('status', '!=', Invoice::STATUS_CANCELLED)
+            ->whereIn('status', [Invoice::STATUS_SENT, Invoice::STATUS_PAID])
+            ->sum('total'), 2);
+    }
+
+    /** Draft invoice total for the project, kept apart from issued. */
+    public function draftTotal(): float
+    {
+        return round((float) $this->invoices()
+            ->where('status', Invoice::STATUS_DRAFT)
             ->sum('total'), 2);
     }
 

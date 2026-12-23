@@ -10,6 +10,7 @@ use App\Models\ProjectExpense;
 use App\Models\Role;
 use App\Models\TimeEntry;
 use App\Support\PassThroughBilling;
+use App\Support\UnbilledRecords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,8 +35,14 @@ use Illuminate\Http\Request;
  * issued only its markup counts, never the principal. Collected
  * is net of the principal share of each payment (proportional
  * allocation) so profit-vs-collected follows the same rule. The
- * project payload's invoiced_total (budget basis, drafts included)
- * is a different figure and stays unchanged.
+ * The project payload's invoiced_total uses the same issued basis
+ * since Lat 0 (DEC-045); drafts are reported apart as draft_total.
+ *
+ * Missing data is never zero (docs/METRIC_DICTIONARY.md): when time
+ * entries lack a cost snapshot the profit figures are flagged
+ * `profit_complete: false` with the missing minutes beside them, and
+ * billable records not linked to any invoice line are reported under
+ * `unbilled` so a hand-written paid invoice cannot hide them.
  */
 class ProjectProfitabilityController extends Controller
 {
@@ -136,6 +143,8 @@ class ProjectProfitabilityController extends Controller
             'cost_vs_budget_percent' => $budget !== null && $budget > 0
                 ? round($totalCost / $budget * 100, 2)
                 : null,
+            'profit_complete' => $unrated->isEmpty(),
+            'unbilled' => UnbilledRecords::forProject($project),
             'pass_through' => [
                 'spent_total' => $this->fmt($passSpent),
                 'billed_total' => $this->fmt($passBilled),

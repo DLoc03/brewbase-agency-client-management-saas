@@ -31,7 +31,7 @@ Approved by the project owner as proposed on 2026-11-25 (DEC-019). This contract
 - `bank_name`, `bank_account_number`, `bank_account_holder`, `vietqr_payload` (static VietQR string — all four nullable). Shown on InvoiceResource + PDF. Edited through a dedicated endpoint in BE-008 (see section 5) because Group 0 has no workspace-settings screen yet.
 
 ### No new Project Budget column
-- `projects.budget` already exists (BE-006, decimal 15,2, nullable). BE-008 adds two read-time figures to `ProjectResource`: `invoiced_total` (sum of the project's non-soft-deleted invoices, excluding Cancelled) and `collected_total` (sum of non-soft-deleted payments on those invoices). `remaining_budget = budget - invoiced_total` when budget is set.
+- `projects.budget` already exists (BE-006, decimal 15,2, nullable). BE-008 adds two read-time figures to `ProjectResource`: `invoiced_total` (issued revenue: sent/paid invoices only per `docs/METRIC_DICTIONARY.md` DEC-045; drafts apart as `draft_total`, cancelled nowhere) and `collected_total` (sum of non-soft-deleted payments on those invoices). `remaining_budget = budget - invoiced_total` when budget is set.
 
 ## 3. Permissions `invoices.*` / `payments.*`
 
@@ -97,7 +97,7 @@ Approved by the project owner as proposed on 2026-11-25 (DEC-019). This contract
 
 ## 6. Project Budget reconciliation figures (read-time, like BE-006 progress %)
 
-- `ProjectResource` gains `invoiced_total`, `collected_total` (computed at read from non-soft-deleted invoices/payments; Cancelled invoices do not count into `invoiced_total`).
+- `ProjectResource` gains `invoiced_total`, `draft_total`, `collected_total` (computed at read; issued basis per DEC-045 — drafts never count into `invoiced_total`).
 - No dedicated budget endpoint in the MVP — the FE reads these two figures from project detail to show `budget vs invoiced vs collected`.
 - The Portal never sees these figures (like the budget itself, hidden since BE-006).
 

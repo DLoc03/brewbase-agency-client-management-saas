@@ -3,6 +3,7 @@ import type { Paginated } from "@/lib/projects/types";
 export type RevenueMonth = {
   month: string;
   invoiced: string;
+  draft: string;
   collected: string;
 };
 
@@ -10,7 +11,7 @@ export type RevenueReport = {
   from: string;
   to: string;
   months: RevenueMonth[];
-  totals: { invoiced: string; collected: string };
+  totals: { invoiced: string; draft: string; collected: string };
   outstanding_total: string;
 };
 
@@ -24,6 +25,7 @@ export type ProjectReportRow = {
   is_overdue: boolean;
   budget: string | number | null;
   invoiced_total: string | number;
+  draft_total: string | number;
   collected_total: string | number;
   remaining_budget: string | number;
 };
@@ -34,6 +36,7 @@ export type ClientReportRow = {
   status: string;
   projects_count: number;
   invoiced_total: string | number;
+  draft_total: string | number;
   collected_total: string | number;
   outstanding: string | number;
 };

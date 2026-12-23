@@ -13,6 +13,7 @@ import type {
   InvoiceItem,
   InvoicePayment,
   Paginated,
+  UnbilledRecordsWarning,
 } from "./types";
 import { expireSessionIfUnauthorized } from "@/lib/auth/session-expired";
 
@@ -88,8 +89,10 @@ export async function listInvoices(
 }
 
 export async function getInvoice(id: number): Promise<Invoice> {
-  const res = await request<{ data: Invoice }>(`/api/invoices/${id}`);
-  return res.data;
+  const res = await request<{ data: Invoice; meta?: { unbilled_records: UnbilledRecordsWarning | null } }>(
+    `/api/invoices/${id}`,
+  );
+  return { ...res.data, unbilled_records: res.meta?.unbilled_records ?? null };
 }
 
 export interface InvoiceCreateInput {

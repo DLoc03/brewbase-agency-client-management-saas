@@ -12,11 +12,13 @@ use Illuminate\Support\Carbon;
  * export and the dashboard finance section, so the three renderings
  * can never disagree.
  *
- * Definitions (contract section 2): collected is cash-basis — payments
- * summed by `paid_on`, with no invoice-status filter; invoiced sums
- * invoice totals by `issue_date`, excluding stored status `cancelled`
- * (drafts deliberately included, contract section 7); outstanding is
- * a current snapshot over stored-status `sent` invoices.
+ * Definitions (docs/METRIC_DICTIONARY.md, DEC-045): collected is
+ * cash-basis — payments summed by `paid_on`, with no invoice-status
+ * filter; invoiced is issued revenue only (stored status `sent` or
+ * `paid`) by `issue_date`, the same basis as BI-1; draft invoices are
+ * reported separately as `draft` and never count as issued revenue;
+ * cancelled invoices count nowhere; outstanding is a current
+ * snapshot over stored-status `sent` invoices.
  */
 class RevenueReport
 {
@@ -26,8 +28,8 @@ class RevenueReport
      * oldest first.
      *
      * @return array{
-     *     months: list<array{month: string, invoiced: string, collected: string}>,
-     *     totals: array{invoiced: string, collected: string},
+     *     months: list<array{month: string, invoiced: string, draft: string, collected: string}>,
+     *     totals: array{invoiced: string, draft: string, collected: string},
      *     outstanding_total: string
      * }
      */
@@ -42,7 +44,14 @@ class RevenueReport
 
         $invoicedByMonth = self::monthlySums(
             Invoice::query()
-                ->where('status', '!=', Invoice::STATUS_CANCELLED)
+                ->whereIn('status', [Invoice::STATUS_SENT, Invoice::STATUS_PAID])
+                ->whereBetween('issue_date', [$fromEdge, $toEdge]),
+            'issue_date',
+            'total',
+        );
+        $draftByMonth = self::monthlySums(
+            Invoice::query()
+                ->where('status', Invoice::STATUS_DRAFT)
                 ->whereBetween('issue_date', [$fromEdge, $toEdge]),
             'issue_date',
             'total',
@@ -55,19 +64,23 @@ class RevenueReport
 
         $months = [];
         $totalInvoiced = 0.0;
+        $totalDraft = 0.0;
         $totalCollected = 0.0;
         $cursor = Carbon::parse($from)->startOfMonth();
         $lastMonth = Carbon::parse($to)->startOfMonth();
         while ($cursor->lte($lastMonth)) {
             $label = $cursor->format('Y-m');
             $invoiced = round($invoicedByMonth[$label] ?? 0, 2);
+            $draft = round($draftByMonth[$label] ?? 0, 2);
             $collected = round($collectedByMonth[$label] ?? 0, 2);
             $months[] = [
                 'month' => $label,
                 'invoiced' => number_format($invoiced, 2, '.', ''),
+                'draft' => number_format($draft, 2, '.', ''),
                 'collected' => number_format($collected, 2, '.', ''),
             ];
             $totalInvoiced += $invoiced;
+            $totalDraft += $draft;
             $totalCollected += $collected;
             $cursor->addMonth();
         }
@@ -76,6 +89,7 @@ class RevenueReport
             'months' => $months,
             'totals' => [
                 'invoiced' => number_format(round($totalInvoiced, 2), 2, '.', ''),
+                'draft' => number_format(round($totalDraft, 2), 2, '.', ''),
                 'collected' => number_format(round($totalCollected, 2), 2, '.', ''),
             ],
             'outstanding_total' => number_format(self::outstandingTotal(), 2, '.', ''),

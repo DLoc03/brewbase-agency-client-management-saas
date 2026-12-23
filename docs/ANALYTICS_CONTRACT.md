@@ -140,8 +140,8 @@ this same rule instead of a hard block.
   {
     "data": {
       "from": "2026-06-01", "to": "2026-11-28",
-      "months": [ { "month": "2026-06", "invoiced": "4100.00", "collected": "3900.00" } ],
-      "totals": { "invoiced": "…", "collected": "…" },
+      "months": [ { "month": "2026-06", "invoiced": "4100.00", "draft": "0.00", "collected": "3900.00" } ],
+      "totals": { "invoiced": "…", "draft": "…", "collected": "…" },
       "outstanding_total": "2750.00"
     }
   }
@@ -154,7 +154,7 @@ this same rule instead of a hard block.
 
 - Response: `{ "data": [ { "id", "name", "client": { "id", "name" }, "status",
   "progress_percent", "due_date", "is_overdue", "budget", "invoiced_total",
-  "collected_total", "remaining_budget" } ] }` — one row per non-cancelled project,
+  "draft_total", "collected_total", "remaining_budget" } ] }` — one row per non-cancelled project,
   ordered by due date ascending (nulls last). Cancelled projects are excluded (they are
   not performance). Supports the shared pagination parameters; the FE loads
   `per_page=100` per the standing sub-list convention.
@@ -162,7 +162,7 @@ this same rule instead of a hard block.
 ### 3.4 `GET /reports/clients`
 
 - Response: `{ "data": [ { "id", "name", "status", "projects_count", "invoiced_total",
-  "collected_total", "outstanding" } ] }` — one row per client (all statuses),
+  "draft_total", "collected_total", "outstanding" } ] }` — one row per client (all statuses),
   ordered by `collected_total` descending. `outstanding` is per-client §2 outstanding.
   Same pagination behaviour as §3.3.
 
@@ -170,8 +170,8 @@ this same rule instead of a hard block.
 
 - Same parameters, defaults and validation as §3.2. Returns `text/csv` with
   `Content-Disposition: attachment; filename="revenue-YYYY-MM-DD-to-YYYY-MM-DD.csv"`.
-- Columns: `month,invoiced,collected` — one row per month in range, then a final
-  `total,<invoiced>,<collected>` row. Amounts are plain decimal numbers (no currency
+- Columns: `month,invoiced,draft,collected` — one row per month in range, then a
+  final `total,<invoiced>,<draft>,<collected>` row. Amounts are plain decimal numbers (no currency
   symbol, no thousand separators) so spreadsheets parse them.
 - The export is generated server-side from the same query code as §3.2 (one code path,
   two renderings).
@@ -221,8 +221,10 @@ the existing ability checks).
    metrics reach them inside their own scope instead of a hard block, while agency
    figures stay with unrestricted viewers (`scope: "agency"`). `personal` remains the
    fallback for a caller permitted no section at all.
-3. Revenue definitions per §2: collected is cash-basis by `paid_on`; invoiced excludes
-   cancelled; outstanding is a current snapshot over sent/overdue invoices.
+3. Revenue definitions per §2 and `docs/METRIC_DICTIONARY.md` (DEC-045): collected
+   is cash-basis by `paid_on`; invoiced is issued revenue only (sent/paid), drafts
+   reported apart as `draft`; outstanding is a current snapshot over sent/overdue
+   invoices.
 4. Dashboard series and the revenue report default to a 6-month window; report range
    capped at 24 months.
 5. Per-client revenue list is IN MVP as a simple third report (no ranking score — that
@@ -235,9 +237,9 @@ the existing ability checks).
 
 ## 7. Notes for implementers
 
-- Draft invoices counting toward "invoiced" is deliberate for MVP simplicity and is
-  documented here so QA tests the documented behaviour, not an assumption. Changing it
-  needs a decision amendment.
+- Draft invoices counted toward "invoiced" in the MVP; DEC-045 (2026-12-23, Lat 0)
+  amended that: issued revenue is sent/paid only everywhere, drafts are reported
+  apart. `docs/METRIC_DICTIONARY.md` is the shared definition source.
 - All aggregation queries run under the tenant scope (agency from token). Raw query
   builder usage on business tables needs the AGENTS.md bypass-reason comment if it ever
   bypasses the global scope — prefer Eloquent aggregates on scoped models.

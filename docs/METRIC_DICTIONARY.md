@@ -1,0 +1,76 @@
+# Metric Dictionary
+
+Status: DEC-045 (2026-12-23), Lat 0 of the BI completion plan.
+One definition per metric, shared by Reports, Business Insights,
+Dashboard, project profitability and any future Chatbot answer.
+Where a screen deliberately differs, the screen states the
+difference next to the figure.
+
+## Principles
+
+- BI and reports only read operational data; fixing a formula never
+  rewrites source records.
+- Missing data is reported as missing, never silently as zero. A
+  profit figure computed while some time entries lack a cost
+  snapshot is flagged incomplete (`profit_complete: false`) with
+  the missing minutes beside it.
+- Every money figure traces back to source records (invoice,
+  payment, time entry, expense) through drill-down or the record
+  list behind it.
+- The agency base currency is the consolidation axis. Changing it
+  is locked once money data exists (FIX-095); history is never
+  relabelled.
+- Profit money is Owner-only across API, drill-down, CSV and
+  Dashboard. Cash flow and receivables follow `invoices.view`.
+
+## Definitions
+
+| Metric | Definition | Source | Period |
+| --- | --- | --- | --- |
+| Issued revenue ("Đã xuất") | Sum of invoice totals with stored status `sent` or `paid`. Drafts never count; cancelled invoices count nowhere. | `invoices.total` | By `issue_date` |
+| Draft total ("Nháp") | Sum of draft invoice totals, always shown apart from issued revenue, with a backlog reminder when drafts age. | `invoices.total` where status `draft` | By `issue_date` (reports) / at read time (backlog) |
+| Collected ("Đã thu") | Cash received: payments summed with no invoice-status filter. | `payments.amount` | By `paid_on` |
+| Outstanding ("Công nợ") | Balance due over stored-status `sent` invoices (derived-overdue included) at read time. | Invoice total minus payments | Snapshot |
+| Receivables aging | Outstanding split 1–30 / 31–60 / 61–90 / over 90 days past due, agency calendar days. | Sent invoices, `due_date` | Snapshot |
+| Pass-through principal ("Gốc chi hộ") | Money advanced for the client and reimbursed. When the expense is linked to an invoice line, the principal is neither revenue nor profit cost. A hand-written line with no linked expense is not inferred to be pass-through. | `project_expenses` kind `pass_through`, `invoice_item_id` | At read time |
+| Pass-through markup ("Phụ thu") | `converted_amount × markup_percent`; counts in project profit exactly once. | `project_expenses.markup_percent` | At read time |
+| Labour cost ("Chi phí giờ") | `duration_minutes / 60 × cost_rate_snapshot` over entries that carry a snapshot. Entries without a snapshot are reported as missing minutes, never zero cost. | `time_entries` snapshots | By entry date |
+| Internal project expenses | Project expenses of kind `internal`, converted amount. | `project_expenses` | At read time |
+| Project profit ("Lợi nhuận dự án") | Issued revenue net of linked pass-through principal, plus markup, minus labour cost, minus internal expenses. Flagged incomplete while snapshots are missing. | Above | Period or lifetime |
+| Client profit | Project profit summed over the client's projects. Internal time linked to a client is not project cost until an allocation rule is decided. | Above | Period or lifetime |
+| Operating profit ("Lợi nhuận vận hành") | Project profit minus internal time cost and agency operating costs. Not yet measurable until internal time and operating costs exist (later slices); never present project profit as company profit before then. | Later slices | Period |
+| Unbilled work ("Chưa xuất hoá đơn") | Billable time and pass-through expenses not linked to any invoice line (`invoice_item_id` null), valued at billable snapshot / converted amount plus markup. Missing billable snapshots are reported as minutes apart. | `time_entries`, `project_expenses` | At read time |
+| Capacity utilisation | Logged minutes over period capacity; capacity is pro-rated by day and not yet minus leave until the leave slice lands, and says so. | Membership weekly capacity | Period |
+| Billable rate | Billable minutes over logged minutes. Distinct from capacity utilisation. | `time_entries.billable` | Period |
+
+## Worked example (standard scenario)
+
+Labour 170, internal expenses 100, pass-through principal 200 with
+10% markup (20), service invoice 360 issued and collected.
+
+- Before the pass-through is invoiced: issued revenue 360,
+  collected 360, project profit vs issued 90, draft total 220 shown
+  apart while the pass-through draft exists.
+- After issuing and collecting the 220 pass-through invoice (or one
+  combined 580 invoice): issued revenue net of principal 380,
+  project profit 110 on every screen — Reports, BI-1, project
+  profitability. The 200 principal never inflates revenue or
+  profit; the 20 markup counts once.
+
+## Anti-double-billing rule
+
+Time-to-Billing claims records by stamping `invoice_item_id`;
+deleting the draft releases them. A hand-written invoice claims
+nothing, so billable records left unlinked remain billable and
+could be invoiced a second time. Invoice create/show responses
+therefore carry `meta.unbilled_records` when the project still has
+unlinked billable time or pass-through expenses, and the invoice
+and profitability screens warn with the amounts. No link is ever
+inferred from a hand-written line.
+
+## Change log
+
+- 2026-12-23 (DEC-045, Lat 0): issued-revenue definition unified
+  across Reports, project/client figures and BI (previously Reports
+  and project totals included drafts); draft totals reported apart;
+  `profit_complete` flag and unbilled-records warning added.

@@ -567,9 +567,12 @@ class InvoiceModuleTest extends TestCase
 
         $this->as($owner)->getJson("/api/v1/projects/{$project->id}")
             ->assertOk()
-            ->assertJsonPath('data.invoiced_total', '3000.00')
+            // Issued basis (DEC-045): the 1000 draft is apart, only
+            // the 2000 sent invoice counts as invoiced.
+            ->assertJsonPath('data.invoiced_total', '2000.00')
+            ->assertJsonPath('data.draft_total', '1000.00')
             ->assertJsonPath('data.collected_total', '500.00')
-            ->assertJsonPath('data.remaining_budget', '7000.00');
+            ->assertJsonPath('data.remaining_budget', '8000.00');
 
         // No budget: remaining_budget is null, figures still present.
         $noBudget = Project::factory()->create([

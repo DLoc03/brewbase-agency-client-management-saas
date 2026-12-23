@@ -172,6 +172,24 @@ export function ProjectProfitabilitySection({
                   )}
                 </div>
 
+                {!money.profit_complete && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                    <Icon name="alert-triangle" className="h-3.5 w-3.5" />
+                    {t("profitability.profitIncomplete")}
+                  </span>
+                )}
+                {money.unbilled?.has_unbilled && (
+                  <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      {t("profitability.unbilledWarning", {
+                        duration: formatMinutes(money.unbilled.time_minutes),
+                        timeValue: fmt(money.unbilled.time_value),
+                        expenses: fmt(money.unbilled.expenses_total),
+                      })}
+                    </span>
+                  </div>
+                )}
                 {money.time_cost_missing_rate_minutes > 0 && (
                   <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0" />

@@ -51,11 +51,11 @@ class ReportController extends Controller
         [$from, $to] = $this->revenueRange($request);
         $report = RevenueReport::build($from->toDateString(), $to->toDateString());
 
-        $lines = ['month,invoiced,collected'];
+        $lines = ['month,invoiced,draft,collected'];
         foreach ($report['months'] as $month) {
-            $lines[] = "{$month['month']},{$month['invoiced']},{$month['collected']}";
+            $lines[] = "{$month['month']},{$month['invoiced']},{$month['draft']},{$month['collected']}";
         }
-        $lines[] = "total,{$report['totals']['invoiced']},{$report['totals']['collected']}";
+        $lines[] = "total,{$report['totals']['invoiced']},{$report['totals']['draft']},{$report['totals']['collected']}";
 
         $filename = 'revenue-'.$from->toDateString().'-to-'.$to->toDateString().'.csv';
 
@@ -93,8 +93,17 @@ class ReportController extends Controller
 
     public function clients(Request $request): AnonymousResourceCollection
     {
+        // Issued revenue only (sent + paid), the metric-dictionary
+        // basis shared with BI-1; drafts are summed apart so a draft
+        // backlog stays visible without inflating issued revenue.
         $invoicedByClient = Invoice::query()
-            ->where('status', '!=', Invoice::STATUS_CANCELLED)
+            ->whereIn('status', [Invoice::STATUS_SENT, Invoice::STATUS_PAID])
+            ->groupBy('client_id')
+            ->selectRaw('client_id, SUM(total) as client_sum')
+            ->pluck('client_sum', 'client_id');
+
+        $draftByClient = Invoice::query()
+            ->where('status', Invoice::STATUS_DRAFT)
             ->groupBy('client_id')
             ->selectRaw('client_id, SUM(total) as client_sum')
             ->pluck('client_sum', 'client_id');
@@ -123,6 +132,7 @@ class ReportController extends Controller
         $clients = Client::query()->withCount('projects')->get();
         foreach ($clients as $client) {
             $client->report_invoiced_total = round((float) ($invoicedByClient[$client->id] ?? 0), 2);
+            $client->report_draft_total = round((float) ($draftByClient[$client->id] ?? 0), 2);
             $client->report_collected_total = round((float) ($collectedByClient[$client->id] ?? 0), 2);
             $client->report_outstanding = round((float) ($outstandingByClient[$client->id] ?? 0), 2);
         }

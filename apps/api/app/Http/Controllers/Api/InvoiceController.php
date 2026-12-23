@@ -11,7 +11,9 @@ use App\Models\Agency;
 use App\Models\Invoice;
 use App\Support\InvoicePdf;
 use App\Support\Notifier;
+use App\Models\Project;
 use App\Support\Tenant;
+use App\Support\UnbilledRecords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -116,12 +118,38 @@ class InvoiceController extends Controller
             return $invoice;
         });
 
-        return InvoiceResource::make($this->present($invoice))->response()->setStatusCode(201);
+        return InvoiceResource::make($this->present($invoice))
+            ->additional(['meta' => ['unbilled_records' => $this->unbilledWarning($invoice)]])
+            ->response()->setStatusCode(201);
     }
 
-    public function show(Invoice $invoice): InvoiceResource
+    public function show(Invoice $invoice): JsonResponse
     {
-        return InvoiceResource::make($this->present($invoice));
+        return InvoiceResource::make($this->present($invoice))
+            ->additional(['meta' => ['unbilled_records' => $this->unbilledWarning($invoice)]])
+            ->response();
+    }
+
+    /**
+     * P0 guard (docs/METRIC_DICTIONARY.md): a hand-written invoice
+     * does not claim the project's billable time/expenses, so any
+     * record still unlinked to an invoice line can be billed again
+     * later. Report that remainder on create/show instead of
+     * inferring a link the data does not prove. Null when the
+     * invoice has no project or nothing is left unlinked.
+     */
+    private function unbilledWarning(Invoice $invoice): ?array
+    {
+        if ($invoice->project_id === null) {
+            return null;
+        }
+        $project = Project::query()->find($invoice->project_id);
+        if ($project === null) {
+            return null;
+        }
+        $unbilled = UnbilledRecords::forProject($project);
+
+        return $unbilled['has_unbilled'] ? $unbilled : null;
     }
 
     public function update(UpdateInvoiceRequest $request, Invoice $invoice): InvoiceResource

@@ -32,6 +32,16 @@ export interface AgencyPaymentDetails {
   vietqr_payload: string | null;
 }
 
+export interface UnbilledRecordsWarning {
+  time_minutes: number;
+  time_entries: number;
+  time_value: string;
+  time_value_missing_rate_minutes: number;
+  expenses_total: string;
+  expenses_count: number;
+  has_unbilled: boolean;
+}
+
 export interface Invoice {
   id: number;
   number: string;
@@ -57,6 +67,7 @@ export interface Invoice {
   payment_details: AgencyPaymentDetails | null;
   created_at?: string | null;
   updated_at?: string | null;
+  unbilled_records?: UnbilledRecordsWarning | null;
 }
 
 export interface Paginated<T> {

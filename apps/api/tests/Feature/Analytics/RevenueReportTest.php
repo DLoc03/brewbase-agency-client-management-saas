@@ -60,8 +60,8 @@ class RevenueReportTest extends TestCase
         $this->pay($sent, 400, '2026-11-10');
         $paid = $this->invoice($owner, ['status' => Invoice::STATUS_PAID, 'issue_date' => '2026-09-05', 'total' => 500]);
         $this->pay($paid, 500, '2026-09-06');
-        // Draft counts toward invoiced (contract section 7);
-        // cancelled never does.
+        // Draft is reported apart from issued revenue (DEC-045);
+        // cancelled counts nowhere.
         $this->invoice($owner, ['status' => Invoice::STATUS_DRAFT, 'issue_date' => '2026-11-15', 'total' => 200]);
         $this->invoice($owner, ['status' => Invoice::STATUS_CANCELLED, 'issue_date' => '2026-11-01', 'total' => 999]);
     }
@@ -74,15 +74,15 @@ class RevenueReportTest extends TestCase
         $response = $this->as($owner)->getJson('/api/v1/reports/revenue')->assertOk();
         $response->assertJsonPath('data.from', '2026-06-01');
         $response->assertJsonPath('data.to', '2026-11-28');
-        $response->assertJsonPath('data.totals.invoiced', '1700.00');
+        $response->assertJsonPath('data.totals.invoiced', '1500.00');
         $response->assertJsonPath('data.totals.collected', '900.00');
         $response->assertJsonPath('data.outstanding_total', '600.00');
 
         $months = $response->json('data.months');
         $this->assertCount(6, $months);
-        $this->assertSame(['month' => '2026-06', 'invoiced' => '0.00', 'collected' => '0.00'], $months[0]);
-        $this->assertSame(['month' => '2026-09', 'invoiced' => '500.00', 'collected' => '500.00'], $months[3]);
-        $this->assertSame(['month' => '2026-11', 'invoiced' => '1200.00', 'collected' => '400.00'], $months[5]);
+        $this->assertSame(['month' => '2026-06', 'invoiced' => '0.00', 'draft' => '0.00', 'collected' => '0.00'], $months[0]);
+        $this->assertSame(['month' => '2026-09', 'invoiced' => '500.00', 'draft' => '0.00', 'collected' => '500.00'], $months[3]);
+        $this->assertSame(['month' => '2026-11', 'invoiced' => '1000.00', 'draft' => '200.00', 'collected' => '400.00'], $months[5]);
     }
 
     public function test_revenue_report_default_window_does_not_overflow_on_the_31st(): void
@@ -122,8 +122,8 @@ class RevenueReportTest extends TestCase
 
         $months = $response->json('data.months');
         $this->assertSame(['2026-01', '2026-02', '2026-03'], array_column($months, 'month'));
-        $this->assertSame(['month' => '2026-01', 'invoiced' => '0.00', 'collected' => '0.00'], $months[0]);
-        $this->assertSame(['month' => '2026-02', 'invoiced' => '300.00', 'collected' => '300.00'], $months[1]);
+        $this->assertSame(['month' => '2026-01', 'invoiced' => '0.00', 'draft' => '0.00', 'collected' => '0.00'], $months[0]);
+        $this->assertSame(['month' => '2026-02', 'invoiced' => '300.00', 'draft' => '0.00', 'collected' => '300.00'], $months[1]);
     }
 
     public function test_revenue_report_range_validation(): void
@@ -160,14 +160,14 @@ class RevenueReportTest extends TestCase
         );
 
         $expected = implode("\n", [
-            'month,invoiced,collected',
-            '2026-06,0.00,0.00',
-            '2026-07,0.00,0.00',
-            '2026-08,0.00,0.00',
-            '2026-09,500.00,500.00',
-            '2026-10,0.00,0.00',
-            '2026-11,1200.00,400.00',
-            'total,1700.00,900.00',
+            'month,invoiced,draft,collected',
+            '2026-06,0.00,0.00,0.00',
+            '2026-07,0.00,0.00,0.00',
+            '2026-08,0.00,0.00,0.00',
+            '2026-09,500.00,0.00,500.00',
+            '2026-10,0.00,0.00,0.00',
+            '2026-11,1000.00,200.00,400.00',
+            'total,1500.00,200.00,900.00',
         ])."\n";
         $this->assertSame($expected, $response->getContent());
     }

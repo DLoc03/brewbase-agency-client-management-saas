@@ -170,6 +170,16 @@ export interface ProfitabilityMoney {
   profit_vs_collected: string;
   margin_percent_vs_invoiced: number | null;
   cost_vs_budget_percent: number | null;
+  profit_complete: boolean;
+  unbilled: {
+    time_minutes: number;
+    time_entries: number;
+    time_value: string;
+    time_value_missing_rate_minutes: number;
+    expenses_total: string;
+    expenses_count: number;
+    has_unbilled: boolean;
+  };
   pass_through: {
     spent_total: string;
     billed_total: string;

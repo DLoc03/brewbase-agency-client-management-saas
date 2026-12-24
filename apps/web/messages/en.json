@@ -758,7 +758,27 @@
       "noMilestones": "No milestones yet.",
       "noTasks": "No tasks yet.",
       "progressWarning": "Some tasks are still open.",
-      "budgetReconciliation": "Budget reconciliation"
+      "budgetReconciliation": "Budget reconciliation",
+      "zones": {
+        "overview": "Overview",
+        "work": "Work",
+        "hoursScope": "Hours & scope",
+        "client": "Client",
+        "finance": "Finance",
+        "anchorLabel": "Project sections"
+      },
+      "health": {
+        "progress": "Progress",
+        "hours": "Hours logged",
+        "hoursValue": "{logged} / {estimated} ({percent}%)",
+        "hoursNoEstimate": "{logged} · no estimate set",
+        "dueDate": "Due date",
+        "nextMilestone": "Next milestone",
+        "pendingApprovals": "Approvals waiting",
+        "budgetRemaining": "Budget remaining",
+        "invoiced": "Invoiced",
+        "none": "None"
+      }
     },
     "task": {
       "title": "Task",
@@ -1681,7 +1701,10 @@
         "capacityUse": "Capacity utilization",
         "committedWeek": "Committed this week",
         "unbilled": "Unbilled hours",
-        "billableSplit": "Billable {billable} · Non-billable {nonBillable}",
+        "billableSplit": "Project billable {billable} · Project non-billable {nonBillable} · Internal {internal}",
+        "internal": "Internal hours",
+        "internalCost": "Operating cost {value}",
+        "internalMissing": "{duration} missing snapshot",
         "capacityOf": "of {capacity} budget",
         "capacityHidden": "hidden while filtering by project/client",
         "unbilledValue": "Estimated value {value}"
@@ -1738,7 +1761,8 @@
         "noEntries": "{count} active members logged no time this period — leave, unlogged work, or forgotten entries.",
         "zeroCapacity": "{count} members have zero weekly capacity.",
         "missingEstimate": "{count} open tasks have no estimate, so committed hours read lower than reality.",
-        "closedWork": "{duration} ({count} entries) logged on done tasks or closed projects — review logging discipline."
+        "closedWork": "{duration} ({count} entries) logged on done tasks or closed projects — review logging discipline.",
+        "internalMissingSnapshot": "{duration} ({count} internal entries) missing a cost snapshot — internal operating cost is incomplete, not zero."
       }
     },
     "approvals": {
@@ -2006,7 +2030,7 @@
   },
   "Time": {
     "title": "Time tracking",
-    "subtitle": "Manual time entries per project and task. Estimate vs actual feeds project profitability later.",
+    "subtitle": "Manual project time and internal time. Internal hours are operating cost, never billed to a client.",
     "actions": {
       "logTime": "Log time",
       "edit": "Edit",
@@ -2014,7 +2038,8 @@
       "cancel": "Cancel",
       "save": "Save",
       "retry": "Retry",
-      "clearFilters": "Clear filters"
+      "clearFilters": "Clear filters",
+      "manageActivities": "Internal activities"
     },
     "fields": {
       "project": "Project",
@@ -2026,12 +2051,21 @@
       "billable": "Billable",
       "note": "Note",
       "date": "Date",
-      "status": "Status"
+      "status": "Status",
+      "entryType": "Type",
+      "activity": "Internal activity",
+      "client": "Linked client (optional)",
+      "lead": "Linked lead (optional)",
+      "editReason": "Reason for correcting another member's entry"
     },
     "placeholders": {
       "project": "Choose a project",
       "task": "No task",
-      "note": "What did you work on?"
+      "note": "What did you work on?",
+      "activity": "Choose an activity",
+      "noClient": "No linked client",
+      "noLead": "No linked lead",
+      "editReason": "Why is this entry being corrected?"
     },
     "filters": {
       "allProjects": "All projects",
@@ -2041,24 +2075,35 @@
       "billableOnly": "Billable only",
       "nonBillableOnly": "Non-billable only",
       "from": "From",
-      "to": "To"
+      "to": "To",
+      "allTypes": "Project + internal",
+      "projectOnly": "Project time only",
+      "internalOnly": "Internal time only"
     },
     "totals": {
       "total": "Total",
       "billable": "Billable",
-      "nonBillable": "Non-billable"
+      "nonBillable": "Non-billable",
+      "projectBillable": "Project billable",
+      "projectNonBillable": "Project non-billable",
+      "internal": "Internal"
     },
     "badges": {
       "billable": "Billable",
       "nonBillable": "Non-billable",
       "billed": "Billed · locked",
-      "edited": "Edited"
+      "edited": "Edited",
+      "internal": "Internal"
     },
     "dialog": {
       "createTitle": "Log time",
       "editTitle": "Edit time entry",
       "editedTrace": "Originally {duration} · edited {when}",
-      "billedLocked": "This entry is already billed and locked."
+      "billedLocked": "This entry is already billed and locked.",
+      "modeProject": "Project time",
+      "modeInternal": "Internal time",
+      "internalNote": "Internal time has no project and is never billed. Linking a client or lead only attributes the effort; it does not become project cost.",
+      "editReasonNote": "The reason is stored on the entry and in the workspace audit log."
     },
     "empty": {
       "title": "No time entries yet",
@@ -2074,7 +2119,10 @@
       "projectRequired": "Choose a project.",
       "intervalInvalid": "The end must be after the start, within 24 hours.",
       "billedLocked": "This entry is already billed and cannot be changed.",
-      "crossTenant": "The selected project or task is not available in this workspace."
+      "crossTenant": "The selected project or task is not available in this workspace.",
+      "activityRequired": "Choose an internal activity.",
+      "editReasonRequired": "A reason is required to correct another member's internal entry.",
+      "forbiddenOther": "Only the Owner or an Admin can correct another member's internal entry."
     },
     "tabs": {
       "entries": "Entries",
@@ -2232,6 +2280,7 @@
     },
     "profitability": {
       "title": "Project profitability",
+      "hoursTitle": "Hours & scope",
       "description": "Time cost and internal expenses against budget, invoiced and collected.",
       "descriptionHours": "Logged hours against task estimates for this project.",
       "stats": {
@@ -2274,35 +2323,35 @@
       "profitIncomplete": "Profit incomplete",
       "unbilledWarning": "{duration} of billable time ({timeValue}) and {expenses} of pass-through expenses are not linked to any invoice line yet. A hand-written invoice does not claim them, so they can still be invoiced again.",
       "estimate": {
-              "title": "Project estimated hours",
-              "description": "Committed project hours versus logged hours and total task estimates.",
-              "notSet": "Estimated hours not set",
-              "notSetNote": "This project has no committed hours yet, so scope overrun cannot be warned. Set estimated hours to track it.",
-              "estimated": "Estimated hours",
-              "remaining": "Remaining",
-              "used": "Used",
-              "taskEstimate": "Total task estimates",
-              "tasksMissingEstimate": "{count} tasks have no estimate",
-              "forecast": "Forecast total at current pace",
-              "forecastNote": "Estimated from logged hours and {progress}% task completion.",
-              "scopeCreep": "Forecast exceeds estimated hours by {duration} at the current pace — scope-creep risk.",
-              "warning80": "At least 80% of estimated hours used.",
-              "over100": "Estimated hours exceeded.",
-              "onTrack": "Within estimated hours",
-              "edit": "Set / edit estimated hours",
-              "hoursLabel": "Total estimated hours",
-              "hoursPlaceholder": "E.g. 100",
-              "reasonLabel": "Reason for change",
-              "reasonPlaceholder": "E.g. Client added scope",
-              "save": "Save estimated hours",
-              "clear": "Clear estimated hours",
-              "saved": "Estimated hours saved.",
-              "history": "Change history",
-              "historyEmpty": "No changes yet.",
-              "historyChange": "{old} → {new}",
-              "notSetValue": "Not set",
-              "loadHistoryFailed": "Could not load estimated-hours history.",
-              "saveFailed": "Could not save estimated hours."
+        "title": "Project estimated hours",
+        "description": "Committed project hours versus logged hours and total task estimates.",
+        "notSet": "Estimated hours not set",
+        "notSetNote": "This project has no committed hours yet, so scope overrun cannot be warned. Set estimated hours to track it.",
+        "estimated": "Estimated hours",
+        "remaining": "Remaining",
+        "used": "Used",
+        "taskEstimate": "Total task estimates",
+        "tasksMissingEstimate": "{count} tasks have no estimate",
+        "forecast": "Forecast total at current pace",
+        "forecastNote": "Estimated from logged hours and {progress}% task completion.",
+        "scopeCreep": "Forecast exceeds estimated hours by {duration} at the current pace — scope-creep risk.",
+        "warning80": "At least 80% of estimated hours used.",
+        "over100": "Estimated hours exceeded.",
+        "onTrack": "Within estimated hours",
+        "edit": "Set / edit estimated hours",
+        "hoursLabel": "Total estimated hours",
+        "hoursPlaceholder": "E.g. 100",
+        "reasonLabel": "Reason for change",
+        "reasonPlaceholder": "E.g. Client added scope",
+        "save": "Save estimated hours",
+        "clear": "Clear estimated hours",
+        "saved": "Estimated hours saved.",
+        "history": "Change history",
+        "historyEmpty": "No changes yet.",
+        "historyChange": "{old} → {new}",
+        "notSetValue": "Not set",
+        "loadHistoryFailed": "Could not load estimated-hours history.",
+        "saveFailed": "Could not save estimated hours."
       }
     },
     "billing": {
@@ -2450,6 +2499,36 @@
         "crossTenant": "A selected entry does not belong to this agency. Refresh and try again.",
         "nothingSelected": "Select at least one entry first."
       }
+    },
+    "internalActivities": {
+      "sales": "Sales",
+      "client_care": "Client care",
+      "accounting": "Accounting",
+      "administration": "Administration",
+      "training": "Training",
+      "internal_meeting": "Internal meeting",
+      "support": "Support",
+      "other": "Other"
+    },
+    "activities": {
+      "title": "Internal activities",
+      "description": "Standard activities are shared by every workspace. Add your own categories for internal time; deactivating one keeps it on old entries but hides it from pickers.",
+      "standard": "Standard",
+      "custom": "Your categories",
+      "emptyCustom": "No custom categories yet.",
+      "addLabel": "New category",
+      "addPlaceholder": "e.g. Recruiting",
+      "add": "Add",
+      "deactivate": "Deactivate",
+      "activate": "Reactivate",
+      "errors": {
+        "loadFailed": "Could not load internal activities.",
+        "saveFailed": "Could not save the category. The name may already exist."
+      }
+    },
+    "deleteReason": {
+      "title": "Delete another member's internal entry",
+      "description": "Deleting internal time recorded by someone else needs a reason. It is kept in the workspace audit log."
     }
   },
   "Platform": {

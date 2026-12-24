@@ -22,6 +22,10 @@ class WorkspaceAudit
 {
     public const TIME_ENTRY_COST_BACKFILLED = 'time_entry.cost_backfilled';
 
+    public const TIME_ENTRY_INTERNAL_EDITED_BY_OTHER = 'time_entry.internal_edited_by_other';
+
+    public const TIME_ENTRY_INTERNAL_DELETED_BY_OTHER = 'time_entry.internal_deleted_by_other';
+
     public const FILE_DOWNLOAD_LOCKED = 'project_file.download_locked';
 
     public const FILE_DOWNLOAD_UNLOCKED = 'project_file.download_unlocked';

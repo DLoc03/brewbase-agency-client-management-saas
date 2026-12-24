@@ -132,6 +132,24 @@ Hours are exact minutes from `time_entries` started in the period
   and trend bucket; **billable ratio %** = billable / logged × 100
   (`null` when logged is 0). Never abbreviated in UI copy, to stay
   distinct from the billable *rate* (money per hour).
+- **Three-way hour split (Lat 2 / BI-102):** every hour figure also
+  splits into `project_billable_minutes`,
+  `project_non_billable_minutes` and `internal_minutes`
+  (`non_billable_minutes` now means project non-billable only).
+  Internal time counts in logged minutes, capacity and the
+  committed week like real work, and in the billable-ratio
+  denominator. **Internal operating cost** = Σ internal
+  minutes/60 × cost snapshot, Owner-only in payload, drill-down
+  totals and CSV; missing snapshots surface as
+  `internal_missing_snapshot_minutes` with
+  `internal_cost_complete: false`, never as zero. Drill-down rows
+  carry entry type, activity and linked client/lead and never
+  carry money for any role. Filtering by client includes internal
+  entries linked to that client (effort attribution, not project
+  cost). Example: Accountant 20h × 18 = 360 internal operating
+  cost, project profit unchanged. Agency operating costs (rent,
+  software…) arrive in Lat 3; until then no figure here is full
+  operating profit.
 - **Period capacity** = `weekly_capacity_minutes` × period days
   / 7, pro-rated by day — an estimate of the nominal time budget,
   not minus leave/holidays (no leave calendar exists); current

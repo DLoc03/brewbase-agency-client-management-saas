@@ -16,6 +16,8 @@ import type {
   ProjectEstimateHistoryRow,
   ProjectProfitability,
   TimeEntry,
+  InternalActivityCatalogue,
+  InternalActivityCategory,
   UnbilledPreview,
   TimeEntryPage,
   TimeEntryPayload,
@@ -75,8 +77,40 @@ export async function updateTimeEntry(id: number, payload: Partial<TimeEntryPayl
   return res.data;
 }
 
-export async function deleteTimeEntry(id: number) {
-  await request(`/api/time-entries/${id}`, { method: "DELETE" });
+export async function deleteTimeEntry(id: number, editReason?: string | null) {
+  await request(`/api/time-entries/${id}`, {
+    method: "DELETE",
+    ...(editReason ? { body: JSON.stringify({ edit_reason: editReason }) } : {}),
+  });
+}
+
+/** Lat 2 (BI-102): standard + custom internal-activity catalogue. */
+export async function listInternalActivities(
+  includeInactive = false
+): Promise<InternalActivityCatalogue> {
+  const res = await request<{ data: InternalActivityCatalogue }>(
+    `/api/time-entries/internal-activities${includeInactive ? "?include_inactive=1" : ""}`
+  );
+  return res.data;
+}
+
+export async function createInternalActivity(name: string) {
+  const res = await request<{ data: InternalActivityCategory }>(
+    "/api/time-entries/internal-activities",
+    { method: "POST", body: JSON.stringify({ name }) }
+  );
+  return res.data;
+}
+
+export async function updateInternalActivity(
+  id: number,
+  payload: { name?: string; is_active?: boolean }
+) {
+  const res = await request<{ data: InternalActivityCategory }>(
+    `/api/time-entries/internal-activities/${id}`,
+    { method: "PATCH", body: JSON.stringify(payload) }
+  );
+  return res.data;
 }
 
 /** "2h 30m" / "45m" / "2h" — exact minutes, no rounding (DEC-041). */

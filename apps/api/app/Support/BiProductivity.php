@@ -28,6 +28,13 @@ use Illuminate\Support\Collection;
  * Capacity utilization (logged / capacity) and billable ratio
  * (billable / logged) answer different questions and are never
  * merged into one score; rows default to name order, no ranking.
+ *
+ * Lat 2 (BI-102): logged time splits three ways — project
+ * billable, project non-billable, internal. Internal minutes
+ * count toward logged/capacity (real work) but never toward
+ * billable or unbilled; their cost (duration x cost snapshot) is
+ * agency operating cost, Owner-only, with missing snapshots
+ * reported apart instead of counted as zero.
  */
 class BiProductivity
 {
@@ -95,23 +102,64 @@ class BiProductivity
             ->whereIn('membership_id', $memberships->pluck('id'))
             ->when($from && $to, fn ($q) => $q->whereBetween('started_at', BiReport::utcBounds($from, $to)))
             ->when(! empty($filters['project_id']), fn ($q) => $q->where('project_id', $filters['project_id']))
-            ->when(! empty($filters['client_id']), fn ($q) => $q->whereHas(
-                'project', fn ($p) => $p->where('client_id', $filters['client_id'])
+            ->when(! empty($filters['client_id']), fn ($q) => $q->where(
+                // Project time of the client's projects, plus
+                // internal time explicitly linked to the client
+                // (sales effort) — the link never makes it
+                // project cost, it only attributes the effort.
+                fn ($inner) => $inner
+                    ->whereHas('project', fn ($p) => $p->where('client_id', $filters['client_id']))
+                    ->orWhere('client_id', $filters['client_id'])
             ))
             ->get();
     }
 
-    /** Logged / billable / non-billable minutes + billable ratio %. */
+    /**
+     * Logged minutes split three ways (Lat 2) + billable ratio %.
+     * Legacy keys keep their names: billable = project billable,
+     * non_billable = project non-billable (internal is separate,
+     * never folded into non-billable). The ratio denominator is
+     * all logged time, internal included.
+     */
     public static function hourFigures(Collection $entries): array
     {
         $logged = (int) $entries->sum('duration_minutes');
-        $billable = (int) $entries->where('billable', true)->sum('duration_minutes');
+        $project = $entries->where('entry_type', TimeEntry::TYPE_PROJECT);
+        $billable = (int) $project->where('billable', true)->sum('duration_minutes');
+        $projectNonBillable = (int) $project->where('billable', false)->sum('duration_minutes');
+        $internal = (int) $entries->where('entry_type', TimeEntry::TYPE_INTERNAL)
+            ->sum('duration_minutes');
 
         return [
             'logged_minutes' => $logged,
             'billable_minutes' => $billable,
-            'non_billable_minutes' => $logged - $billable,
+            'non_billable_minutes' => $projectNonBillable,
+            'project_billable_minutes' => $billable,
+            'project_non_billable_minutes' => $projectNonBillable,
+            'internal_minutes' => $internal,
             'billable_ratio_percent' => $logged > 0 ? round($billable / $logged * 100, 2) : null,
+        ];
+    }
+
+    /**
+     * Internal operating cost from cost snapshots (Owner-only
+     * money). Entries without a snapshot are reported as missing
+     * minutes with cost_complete=false — never silently zero.
+     *
+     * @return array{internal_cost: string, internal_missing_snapshot_minutes: int, internal_cost_complete: bool}
+     */
+    public static function internalCostFigures(Collection $entries): array
+    {
+        $internal = $entries->where('entry_type', TimeEntry::TYPE_INTERNAL);
+        $rated = $internal->whereNotNull('cost_rate_snapshot');
+        $missing = $internal->whereNull('cost_rate_snapshot');
+
+        return [
+            'internal_cost' => BiReport::fmt((float) $rated->sum(
+                fn (TimeEntry $e) => $e->duration_minutes / 60 * (float) $e->cost_rate_snapshot
+            )),
+            'internal_missing_snapshot_minutes' => (int) $missing->sum('duration_minutes'),
+            'internal_cost_complete' => $missing->isEmpty(),
         ];
     }
 
@@ -181,7 +229,7 @@ class BiProductivity
         $filtered = ! empty($filters['project_id']) || ! empty($filters['client_id']);
         $today = Carbon::now(BiReport::timezone())->startOfDay();
 
-        $rows = $memberships->map(function (Membership $m) use ($entries, $unbilled, $period, $money, $filtered, $today) {
+        $rows = $memberships->map(function (Membership $m) use ($entries, $unbilled, $period, $money, $filtered) {
             $mine = $entries->where('membership_id', $m->id);
             $hours = self::hourFigures($mine);
             $capacity = $filtered ? null
@@ -212,6 +260,7 @@ class BiProductivity
                 $row['unbilled_estimated_value'] = BiReport::fmt(self::unbilledValue($myUnbilled));
                 $row['unbilled_missing_rate_minutes'] = (int) $myUnbilled
                     ->whereNull('billable_rate_snapshot')->sum('duration_minutes');
+                $row = array_merge($row, self::internalCostFigures($mine));
             }
 
             return $row;
@@ -224,13 +273,18 @@ class BiProductivity
     {
         $logged = (int) collect($rows)->sum('logged_minutes');
         $billable = (int) collect($rows)->sum('billable_minutes');
+        $projectNonBillable = (int) collect($rows)->sum('project_non_billable_minutes');
+        $internal = (int) collect($rows)->sum('internal_minutes');
         $capacity = collect($rows)->sum(fn ($r) => $r['period_capacity_minutes'] ?? 0);
         $hasCapacity = collect($rows)->contains(fn ($r) => $r['period_capacity_minutes'] !== null);
 
         $totals = [
             'logged_minutes' => $logged,
             'billable_minutes' => $billable,
-            'non_billable_minutes' => $logged - $billable,
+            'non_billable_minutes' => $projectNonBillable,
+            'project_billable_minutes' => $billable,
+            'project_non_billable_minutes' => $projectNonBillable,
+            'internal_minutes' => $internal,
             'billable_ratio_percent' => $logged > 0 ? round($billable / $logged * 100, 2) : null,
             'period_capacity_minutes' => $hasCapacity ? (int) $capacity : null,
             'capacity_utilization_percent' => $hasCapacity && $capacity > 0
@@ -241,6 +295,13 @@ class BiProductivity
             $totals['unbilled_estimated_value'] = BiReport::fmt(
                 collect($rows)->sum(fn ($r) => (float) ($r['unbilled_estimated_value'] ?? 0))
             );
+            $totals['internal_cost'] = BiReport::fmt(
+                collect($rows)->sum(fn ($r) => (float) ($r['internal_cost'] ?? 0))
+            );
+            $totals['internal_missing_snapshot_minutes'] = (int) collect($rows)
+                ->sum('internal_missing_snapshot_minutes');
+            $totals['internal_cost_complete'] = collect($rows)
+                ->every(fn ($r) => $r['internal_cost_complete'] ?? true);
         }
 
         return $totals;
@@ -251,6 +312,7 @@ class BiProductivity
     {
         return TimeEntry::query()
             ->whereIn('membership_id', $memberships->pluck('id'))
+            ->where('entry_type', TimeEntry::TYPE_PROJECT)
             ->where('billable', true)
             ->whereNull('invoice_item_id')
             ->when(! empty($filters['project_id']), fn ($q) => $q->where('project_id', $filters['project_id']))
@@ -379,6 +441,7 @@ class BiProductivity
             ], $hours);
             if ($money) {
                 $row['unbilled_estimated_value'] = BiReport::fmt(self::unbilledValue($teamUnbilled));
+                $row = array_merge($row, self::internalCostFigures($teamEntries));
             }
 
             return $row;
@@ -445,9 +508,15 @@ class BiProductivity
         $closedWork = $entries->filter(fn (TimeEntry $e) => $e->task?->status === Task::STATUS_DONE
             || in_array($e->project?->status, [Project::STATUS_COMPLETED, Project::STATUS_CANCELLED], true));
 
+        $internalMissing = $missing->where('entry_type', TimeEntry::TYPE_INTERNAL);
+
         return [
             'missing_snapshot_minutes' => (int) $missing->sum('duration_minutes'),
             'missing_snapshot_entries' => $missing->count(),
+            'internal_minutes' => (int) $entries
+                ->where('entry_type', TimeEntry::TYPE_INTERNAL)->sum('duration_minutes'),
+            'internal_missing_snapshot_minutes' => (int) $internalMissing->sum('duration_minutes'),
+            'internal_missing_snapshot_entries' => $internalMissing->count(),
             'members_without_entries' => $memberships
                 ->filter(fn (Membership $m) => ! $withEntries->contains($m->id))->count(),
             'zero_capacity_members' => $memberships

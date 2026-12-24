@@ -173,7 +173,7 @@ class ProjectEstimatedHoursTest extends TestCase
         $this->assertSame(-300, $estimate['remaining_minutes']);
     }
 
-    public function test_pm_sees_estimate_hours_without_money_and_member_is_refused(): void
+    public function test_pm_and_member_see_estimate_hours_without_money(): void
     {
         $owner = $this->makeMembershipUser();
         $pm = $this->makeMembershipUser([Role::PROJECT_MANAGER], $owner->agency_id);
@@ -186,11 +186,15 @@ class ProjectEstimatedHoursTest extends TestCase
         $this->assertArrayNotHasKey('money', $data);
         $this->assertSame(6000, $data['hours']['estimate']['project_estimated_minutes']);
 
-        // A Team Member who participates in the project reaches the
-        // endpoint but is refused the profitability payload.
+        // DEC-047: a participating Team Member sees the scope bar
+        // (hours/estimate, own by-member row) with no money keys.
         Tenant::run($owner->agency_id, fn () => $project->members()->attach($member->id));
-        $this->as($member)->getJson("/api/v1/projects/{$project->id}/profitability")
-            ->assertForbidden();
+        $memberData = $this->as($member)
+            ->getJson("/api/v1/projects/{$project->id}/profitability")
+            ->assertOk()->json('data');
+        $this->assertArrayNotHasKey('money', $memberData);
+        $this->assertSame(6000, $memberData['hours']['estimate']['project_estimated_minutes']);
+        $this->assertCount(0, $memberData['hours']['by_member']);
     }
 
     public function test_bi_row_and_data_quality_use_project_estimate(): void

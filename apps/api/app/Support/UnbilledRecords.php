@@ -31,6 +31,7 @@ class UnbilledRecords
     public static function forProject(Project $project): array
     {
         $entries = TimeEntry::query()
+            ->where('entry_type', TimeEntry::TYPE_PROJECT)
             ->where('project_id', $project->id)
             ->where('billable', true)
             ->whereNull('invoice_item_id')

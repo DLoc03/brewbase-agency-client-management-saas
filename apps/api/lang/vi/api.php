@@ -54,6 +54,7 @@ return [
     'PLATFORM_LAST_SUPER_ADMIN' => 'Không thể vô hiệu hoá hoặc hạ vai trò Super Admin cuối cùng còn hoạt động.',
     'EXPENSE_BILLED_LOCKED' => 'Khoản chi phí này đã được xuất hoá đơn và không thể thay đổi nữa.',
     'TIME_ENTRY_BILLED_LOCKED' => 'Bản ghi giờ này đã được xuất hoá đơn và không thể thay đổi nữa.',
+    'TIME_ENTRY_EDIT_REASON_REQUIRED' => 'Sửa giờ nội bộ của thành viên khác cần ghi lý do.',
     'BILLING_NOTHING_SELECTED' => 'Không có giờ tính phí hoặc chi hộ chưa xuất hoá đơn để tạo hoá đơn.',
     'BILLING_MISSING_RATE' => 'Một số bản ghi giờ đã chọn chưa có đơn giá tính phí nên chưa thể xuất hoá đơn.',
     'BILLING_RECORD_NOT_ELIGIBLE' => 'Một số bản ghi đã chọn không đủ điều kiện xuất hoá đơn (đã xuất, không tính phí, hoặc chi nội bộ).',

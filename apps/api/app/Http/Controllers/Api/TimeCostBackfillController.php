@@ -279,7 +279,9 @@ class TimeCostBackfillController extends Controller
     {
         $base = $this->presentEntry($entry, $agency);
         $costNeeded = $entry->cost_rate_snapshot === null;
-        $billableNeeded = $includeBillable && $entry->billable_rate_snapshot === null;
+        // Lat 2: internal time has no billable rate to fill, ever.
+        $billableNeeded = $includeBillable && ! $entry->isInternal()
+            && $entry->billable_rate_snapshot === null;
 
         $ineligible = fn (string $reason) => $base + [
             'eligible' => false,
@@ -375,10 +377,12 @@ class TimeCostBackfillController extends Controller
                 'user_id' => $entry->membership->user_id,
                 'name' => $entry->membership->user->name,
             ],
-            'project' => [
+            'entry_type' => $entry->entry_type,
+            'internal_activity_key' => $entry->internal_activity_key,
+            'project' => $entry->project !== null ? [
                 'id' => $entry->project_id,
                 'name' => $entry->project->name,
-            ],
+            ] : null,
             'task' => $entry->task !== null ? [
                 'id' => $entry->task_id,
                 'title' => $entry->task->title,

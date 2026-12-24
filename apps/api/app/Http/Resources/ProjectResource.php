@@ -11,7 +11,11 @@ class ProjectResource extends JsonResource
     {
         // Finance reconciliation figures (docs/FINANCE_CONTRACT.md
         // section 6), computed at read like the progress percent.
-        $invoicedTotal = $this->invoicedTotal();
+        // DEC-047: cut server-side behind projects.finance.view
+        // (Owner/Admin/Sales/Accountant); PM/Member payloads carry
+        // nulls, so no client can render money it must not see.
+        $seesFinance = $request->user()?->hasPermission('projects.finance.view') ?? false;
+        $invoicedTotal = $seesFinance ? $this->invoicedTotal() : null;
 
         return [
             'id' => $this->id,
@@ -29,12 +33,12 @@ class ProjectResource extends JsonResource
             ] : null),
             'start_date' => $this->start_date?->toDateString(),
             'due_date' => $this->due_date?->toDateString(),
-            'budget' => $this->budget,
+            'budget' => $seesFinance ? $this->budget : null,
             'estimated_minutes' => $this->estimated_minutes !== null ? (int) $this->estimated_minutes : null,
-            'invoiced_total' => number_format($invoicedTotal, 2, '.', ''),
-            'draft_total' => number_format($this->draftTotal(), 2, '.', ''),
-            'collected_total' => number_format($this->collectedTotal(), 2, '.', ''),
-            'remaining_budget' => $this->budget !== null
+            'invoiced_total' => $seesFinance ? number_format($invoicedTotal, 2, '.', '') : null,
+            'draft_total' => $seesFinance ? number_format($this->draftTotal(), 2, '.', '') : null,
+            'collected_total' => $seesFinance ? number_format($this->collectedTotal(), 2, '.', '') : null,
+            'remaining_budget' => $seesFinance && $this->budget !== null
                 ? number_format(round((float) $this->budget - $invoicedTotal, 2), 2, '.', '')
                 : null,
             'tasks_count' => $this->whenCounted('tasks'),

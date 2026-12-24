@@ -54,6 +54,7 @@ return [
     'PLATFORM_LAST_SUPER_ADMIN' => 'The last active Super Admin cannot be deactivated or demoted.',
     'EXPENSE_BILLED_LOCKED' => 'This expense has been billed and can no longer be changed.',
     'TIME_ENTRY_BILLED_LOCKED' => 'This time entry has been billed and can no longer be changed.',
+    'TIME_ENTRY_EDIT_REASON_REQUIRED' => 'Correcting the internal time entry of another member time entry requires a reason.',
     'BILLING_NOTHING_SELECTED' => 'There is no unbilled billable time or pass-through expense to invoice.',
     'BILLING_MISSING_RATE' => 'Some selected time entries have no billable rate snapshot and cannot be invoiced yet.',
     'BILLING_RECORD_NOT_ELIGIBLE' => 'Some selected records are not eligible for billing (already billed, non-billable, or internal).',

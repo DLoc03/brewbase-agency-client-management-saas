@@ -41,6 +41,7 @@ class TimeToBillingController extends Controller
     private function unbilledTime(Project $project): Collection
     {
         return TimeEntry::query()
+            ->where('entry_type', TimeEntry::TYPE_PROJECT)
             ->where('project_id', $project->id)
             ->where('billable', true)
             ->whereNull('invoice_item_id')
@@ -191,7 +192,8 @@ class TimeToBillingController extends Controller
 
             if ($entryIds !== null) {
                 $this->guardSelection($entries, $entryIds, 'time_entry_ids');
-                if ($entries->contains(fn (TimeEntry $e) => ! $e->billable
+                if ($entries->contains(fn (TimeEntry $e) => $e->isInternal()
+                    || ! $e->billable
                     || $e->invoice_item_id !== null)) {
                     throw new ApiException('BILLING_RECORD_NOT_ELIGIBLE', 422);
                 }

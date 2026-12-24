@@ -308,7 +308,7 @@ class ProjectExpenseProfitabilityTest extends TestCase
             ->assertJsonPath('data.money.profit_vs_collected', '110.00');
     }
 
-    public function test_pm_sees_hours_only_and_others_refused(): void
+    public function test_pm_and_admin_see_hours_only_without_money(): void
     {
         $owner = $this->makeMembershipUser();
         $pm = $this->makeMembershipUser([Role::PROJECT_MANAGER], $owner->agency_id);
@@ -320,7 +320,10 @@ class ProjectExpenseProfitabilityTest extends TestCase
             ->assertJsonPath('data.hours.total_minutes', 0);
         $this->assertArrayNotHasKey('money', $response->json('data'));
 
-        $this->as($admin)->getJson("/api/v1/projects/{$project->id}/profitability")
-            ->assertForbidden();
+        // DEC-047: Admin sees the Hours & scope zone (no profit
+        // money); the Finance zone shows reconciliation/expenses.
+        $adminResponse = $this->as($admin)
+            ->getJson("/api/v1/projects/{$project->id}/profitability")->assertOk();
+        $this->assertArrayNotHasKey('money', $adminResponse->json('data'));
     }
 }

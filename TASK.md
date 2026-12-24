@@ -1,5 +1,12 @@
 # TASK.md — Danh sách task theo ID
 Quy tắc ghi file này xem tại `docs/CONVENTIONS.md` mục F.2. Luồng trạng thái: `TODO → IN_PROGRESS → IN_REVIEW → DONE` · nhánh: `BLOCKED`, `REOPEN`.
+## BI-102 — Lát 2 hoàn thiện BI: giờ nội bộ + bố cục Chi tiết dự án 5 vùng (DEC-045, DEC-047, 2026-12-24)
+- Assignee: Muse · Level: L2 · Status: IN_REVIEW
+- Branch: feat/BI-102-internal-hours-lat2 · PR: —
+- Blocked by: — (Lát 1 PR #265 đã merge)
+- Nguồn: kế hoạch lớn hoàn thiện BI trước Chatbot (DEC-045) Lát 2, tám câu hỏi chốt theo mặc định; nhận xét nghiệm thu Lát 1 2026-12-24 trang Chi tiết dự án rối, đề xuất bố cục 5 vùng đã chốt tạm kèm bốn mặc định mục 7 (DEC-047), gộp triển khai cùng Lát 2 không tách riêng.
+- Phạm vi: `time_entries.entry_type` project/internal qua migration `2026_12_24_100002` MySQL-safe chạy lại được; giờ nội bộ không dự án/task, không tính phí khách, snapshot chi phí, danh mục chuẩn 8 hoạt động + mục riêng theo agency (tắt không xoá, `time.activities.manage`), gắn khách/lead tuỳ chọn không thành chi phí dự án; tự ghi/sửa của mình, Owner/Admin sửa/xoá giờ nội bộ người khác bắt buộc lý do + audit; chuyển đổi project↔internal khi chưa billed; BI-2 tách giờ dự án tính phí/không tính phí/nội bộ ở người/nhóm/xu hướng/drill-down/CSV, chi phí vận hành giờ nội bộ Owner-only, thiếu snapshot báo thiếu không bằng 0, lọc khách gồm giờ nội bộ gắn khách; giờ nội bộ bị chặn khỏi chưa-billed/sinh hoá đơn/lợi nhuận; Chi tiết dự án 5 vùng Tổng quan/Công việc/Giờ & phạm vi/Khách hàng/Tài chính + dải sức khỏe + thanh neo theo vai trò, cổng `projects.finance.view` cắt tiền payload dự án ở máy chủ, Member xem phạm vi không tiền cắt dòng của mình, Sales không thấy vùng giờ; trang Giờ công lọc/tổng 3 loại + dialog ghi giờ hai hình dạng + quản lý danh mục; i18n EN = VI; docs TIME/BI/METRIC/UI + DEC-047.
+- Acceptance Criteria: PHPUnit xanh gồm ví dụ Accountant 20h × 18 = 360 chi phí vận hành không giảm lợi nhuận dự án, quyền sửa người khác + lý do + audit, cổng vùng theo vai trò, CSV/drill-down cắt tiền; tsc + Vitest + build xanh; parity EN = VI, quét khoá treo; nghiệm thu bằng mắt theo checklist Lát 2, máy nghiệm thu chạy `php artisan migrate`.
 ## BI-101 — Lát 1 hoàn thiện BI: tổng giờ dự kiến/cam kết cấp dự án (DEC-045, 2026-12-24)
 - Assignee: Muse · Level: L2 · Status: IN_REVIEW
 - Branch: feat/BI-101-project-estimated-hours-lat1 · PR: —

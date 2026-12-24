@@ -2,25 +2,34 @@
 
 use App\Http\Controllers\Api\AgencyPaymentDetailsController;
 use App\Http\Controllers\Api\AnalyticsController;
+use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BiApprovalController;
 use App\Http\Controllers\Api\BiController;
 use App\Http\Controllers\Api\BiProductivityController;
-use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CapacityController;
 use App\Http\Controllers\Api\ClientContactController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\ClientNoteController;
 use App\Http\Controllers\Api\ClientPortalAccountController;
 use App\Http\Controllers\Api\HealthController;
+use App\Http\Controllers\Api\InternalActivityController;
 use App\Http\Controllers\Api\InvitationController;
 use App\Http\Controllers\Api\InvoiceController;
 use App\Http\Controllers\Api\LeadActivityController;
 use App\Http\Controllers\Api\LeadContactController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\LeadNoteController;
+use App\Http\Controllers\Api\MemberRateController;
 use App\Http\Controllers\Api\MilestoneController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OwnershipController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PlatformAccountController;
+use App\Http\Controllers\Api\PlatformAgencyController;
+use App\Http\Controllers\Api\PlatformAuditLogController;
+use App\Http\Controllers\Api\PlatformAuthController;
+use App\Http\Controllers\Api\PlatformOverviewController;
+use App\Http\Controllers\Api\PlatformUserController;
 use App\Http\Controllers\Api\PortalAgencyLogoController;
 use App\Http\Controllers\Api\PortalApprovalController;
 use App\Http\Controllers\Api\PortalAuthController;
@@ -33,33 +42,25 @@ use App\Http\Controllers\Api\PortalProjectController;
 use App\Http\Controllers\Api\PortalProjectFileController;
 use App\Http\Controllers\Api\ProjectApprovalController;
 use App\Http\Controllers\Api\ProjectController;
+use App\Http\Controllers\Api\ProjectExpenseController;
 use App\Http\Controllers\Api\ProjectFileController;
 use App\Http\Controllers\Api\ProjectHistoryController;
 use App\Http\Controllers\Api\ProjectMemberController;
 use App\Http\Controllers\Api\ProjectPortalCommentController;
+use App\Http\Controllers\Api\ProjectProfitabilityController;
 use App\Http\Controllers\Api\ProjectTeamController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
-use App\Http\Controllers\Api\PlatformAccountController;
-use App\Http\Controllers\Api\PlatformAgencyController;
-use App\Http\Controllers\Api\PlatformAuditLogController;
-use App\Http\Controllers\Api\PlatformAuthController;
-use App\Http\Controllers\Api\PlatformOverviewController;
-use App\Http\Controllers\Api\PlatformUserController;
 use App\Http\Controllers\Api\TagController;
 use App\Http\Controllers\Api\TaskChecklistController;
 use App\Http\Controllers\Api\TaskCollaboratorController;
 use App\Http\Controllers\Api\TaskCommentController;
 use App\Http\Controllers\Api\TaskController;
-use App\Http\Controllers\Api\CapacityController;
-use App\Http\Controllers\Api\MemberRateController;
-use App\Http\Controllers\Api\ProjectExpenseController;
-use App\Http\Controllers\Api\ProjectProfitabilityController;
-use App\Http\Controllers\Api\TimeCostBackfillController;
-use App\Http\Controllers\Api\TimeToBillingController;
-use App\Http\Controllers\Api\TimeEntryController;
 use App\Http\Controllers\Api\TeamController;
 use App\Http\Controllers\Api\TeamMemberController;
+use App\Http\Controllers\Api\TimeCostBackfillController;
+use App\Http\Controllers\Api\TimeEntryController;
+use App\Http\Controllers\Api\TimeToBillingController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\WorkloadController;
 use App\Http\Controllers\Api\WorkspaceSettingsController;
@@ -352,6 +353,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     // Resource & Time module (docs/TIME_CONTRACT.md, DEC-041 RC-1):
     // manual time entries; scope (own vs whole team) is decided in
     // the controller by role, like workload.
+    // Lat 2 (BI-102): internal-activity catalogue. Declared before
+    // /time-entries/{timeEntry} so the literal segment wins.
+    Route::get('/time-entries/internal-activities', [InternalActivityController::class, 'index'])->middleware('permission:time.view');
+    Route::post('/time-entries/internal-activities', [InternalActivityController::class, 'store'])->middleware('permission:time.activities.manage');
+    Route::patch('/time-entries/internal-activities/{category}', [InternalActivityController::class, 'update'])->middleware('permission:time.activities.manage');
     Route::get('/time-entries', [TimeEntryController::class, 'index'])->middleware('permission:time.view');
     Route::post('/time-entries', [TimeEntryController::class, 'store'])->middleware('permission:time.view');
     Route::get('/time-entries/{timeEntry}', [TimeEntryController::class, 'show'])->middleware('permission:time.view');

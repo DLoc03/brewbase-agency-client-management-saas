@@ -13,6 +13,7 @@ import type {
   ProjectExpensePage,
   ProjectExpensePayload,
   GenerateDraftInvoicePayload,
+  ProjectEstimateHistoryRow,
   ProjectProfitability,
   TimeEntry,
   UnbilledPreview,
@@ -229,6 +230,16 @@ export async function getProjectProfitability(
 ): Promise<ProjectProfitability> {
   const res = await request<{ data: ProjectProfitability }>(
     `/api/projects/${projectId}/profitability`
+  );
+  return res.data;
+}
+
+/** BI-101 Lat 1: estimated-hours change history (hours only). */
+export async function getProjectEstimateHistory(
+  projectId: number
+): Promise<ProjectEstimateHistoryRow[]> {
+  const res = await request<{ data: ProjectEstimateHistoryRow[] }>(
+    `/api/projects/${projectId}/estimate-history`
   );
   return res.data;
 }

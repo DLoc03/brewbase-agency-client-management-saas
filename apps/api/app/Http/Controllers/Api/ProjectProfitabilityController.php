@@ -10,6 +10,7 @@ use App\Models\ProjectExpense;
 use App\Models\Role;
 use App\Models\TimeEntry;
 use App\Support\PassThroughBilling;
+use App\Support\ProjectEstimate;
 use App\Support\UnbilledRecords;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -100,6 +101,11 @@ class ProjectProfitabilityController extends Controller
             'billable_minutes' => (int) $entries->where('billable', true)->sum('duration_minutes'),
             'non_billable_minutes' => (int) $entries->where('billable', false)->sum('duration_minutes'),
             'estimated_minutes' => (int) $tasks->sum('estimated_minutes'),
+            // Lat 1 (BI-101): project-level committed hours vs
+            // logged, thresholds and pace forecast. Hours only, so
+            // the PM payload carries it too; missing estimate stays
+            // null with status not_set, never zero.
+            'estimate' => ProjectEstimate::figures($project, $entries, $tasks),
             'by_member' => $byMember,
             'by_task' => $byTask,
         ];

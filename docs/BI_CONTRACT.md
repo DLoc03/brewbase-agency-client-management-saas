@@ -82,7 +82,11 @@ Portal has no BI access (staff ability only).
 
 - `GET /bi/profitability/projects?from&to&client_id&status&sort=profit|margin_percent|revenue`
   — rows with period + `lifetime` figures, totals, previous-period
-  totals, `delta_percent`, `draft_backlog`.
+  totals, `delta_percent`, `draft_backlog`. Each row also carries
+  the Lat 1 `estimate` block (BI-101): committed minutes or null,
+  lifetime logged minutes, used percent, status
+  `not_set`/`on_track`/`warning_80`/`over_100`, pace forecast; the
+  CSV export adds estimated/logged minutes, used percent, status.
 - `GET /bi/profitability/clients?from&to` — client rows + totals.
 - `GET /bi/cash-flow?from&to` — zero-filled months
   `{month, issued, collected, draft}`, totals, collection rate,
@@ -92,7 +96,8 @@ Portal has no BI access (staff ability only).
 - `GET /bi/data-quality?from&to` — snapshot coverage %, missing
   snapshot minutes/entries, unbilled billable minutes/entries/
   estimated value/missing-rate minutes, active projects missing
-  estimate, projects with cost but no issued invoice, manual
+  estimate (no project-level `estimated_minutes` set, BI-101),
+  projects with cost but no issued invoice, manual
   conversion expense count, `draft_backlog`.
 - Drill-down (same period/filters, totals match the summary):
   `GET /bi/drill-down/invoices?kind=draft|overdue|issued&bucket&from&to&project_id&client_id`,

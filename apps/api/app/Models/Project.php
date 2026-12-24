@@ -40,7 +40,7 @@ class Project extends Model
 
     protected $fillable = [
         'agency_id', 'client_id', 'name', 'description', 'status',
-        'project_manager_id', 'start_date', 'due_date', 'budget',
+        'project_manager_id', 'start_date', 'due_date', 'budget', 'estimated_minutes',
     ];
 
     protected function casts(): array
@@ -49,6 +49,7 @@ class Project extends Model
             'start_date' => 'date',
             'due_date' => 'date',
             'budget' => 'decimal:2',
+            'estimated_minutes' => 'integer',
         ];
     }
 
@@ -98,6 +99,12 @@ class Project extends Model
     public function expenses(): HasMany
     {
         return $this->hasMany(ProjectExpense::class);
+    }
+
+    /** Estimated-hours change history (BI-101, Lat 1). */
+    public function estimateHistory(): HasMany
+    {
+        return $this->hasMany(ProjectEstimateHistory::class)->latest('id');
     }
 
     /** Client approval requests on this project (Group 7). */

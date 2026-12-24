@@ -436,6 +436,17 @@ function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                               })}
                             </p>
                           ) : null}
+                          {row.estimate ? (
+                            <p className={`mt-0.5 truncate text-xs ${row.estimate.status === "over_100" ? "text-red-700" : row.estimate.status === "warning_80" || row.estimate.status === "not_set" ? "text-amber-700" : "text-muted-foreground"}`}>
+                              {row.estimate.project_estimated_minutes === null
+                                ? t("projects.estimateNotSet")
+                                : t("projects.estimateLine", {
+                                    estimated: formatMinutes(row.estimate.project_estimated_minutes),
+                                    logged: formatMinutes(row.estimate.logged_minutes),
+                                    used: Math.round(row.estimate.used_percent ?? 0),
+                                  })}
+                            </p>
+                          ) : null}
                           {row.has_manual_conversion ? (
                             <p className="mt-0.5 truncate text-xs text-muted-foreground">
                               {t("projects.manualConversion")}
@@ -532,6 +543,17 @@ function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                         draft: money(row.draft_total, currency, locale),
                       })}
                     </p>
+                    {row.estimate ? (
+                      <p className={`mt-1 text-xs ${row.estimate.status === "over_100" ? "text-red-700" : row.estimate.status === "warning_80" || row.estimate.status === "not_set" ? "text-amber-700" : "text-muted-foreground"}`}>
+                        {row.estimate.project_estimated_minutes === null
+                          ? t("projects.estimateNotSet")
+                          : t("projects.estimateLine", {
+                              estimated: formatMinutes(row.estimate.project_estimated_minutes),
+                              logged: formatMinutes(row.estimate.logged_minutes),
+                              used: Math.round(row.estimate.used_percent ?? 0),
+                            })}
+                      </p>
+                    ) : null}
                     {row.missing_snapshot_minutes > 0 ? (
                       <p className="mt-1 text-xs text-amber-700">
                         {t("projects.missingSnapshot", {

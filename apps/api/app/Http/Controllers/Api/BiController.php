@@ -266,11 +266,11 @@ class BiController extends Controller
         $vi = ($data['locale'] ?? 'vi') === 'vi';
 
         return $this->csv("bi-profitability-projects_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
-            $vi ? ['Dự án', 'Khách hàng', 'Doanh thu', 'Chi phí giờ', 'Chi nội bộ', 'Chi hộ', 'Markup chi hộ', 'Lợi nhuận', 'Biên %', 'Đã thu', 'Nháp', 'Tiền tệ']
-                : ['Project', 'Client', 'Revenue', 'Time cost', 'Internal expenses', 'Pass-through', 'Pass-through markup', 'Profit', 'Margin %', 'Collected', 'Draft', 'Currency'],
+            $vi ? ['Dự án', 'Khách hàng', 'Doanh thu', 'Chi phí giờ', 'Chi nội bộ', 'Chi hộ', 'Markup chi hộ', 'Lợi nhuận', 'Biên %', 'Đã thu', 'Nháp', 'Giờ dự kiến (phút)', 'Giờ đã ghi (phút)', 'Đã dùng %', 'Trạng thái giờ', 'Tiền tệ']
+                : ['Project', 'Client', 'Revenue', 'Time cost', 'Internal expenses', 'Pass-through', 'Pass-through markup', 'Profit', 'Margin %', 'Collected', 'Draft', 'Estimated minutes', 'Logged minutes', 'Used %', 'Estimate status', 'Currency'],
             $rows->map(fn ($r) => [$r['project_name'], $r['client_name'], $r['revenue'], $r['time_cost'],
                 $r['internal_expenses'], $r['pass_through_total'], $r['pass_through_markup'], $r['profit'],
-                $r['margin_percent'], $r['collected'], $r['draft_total'], BiReport::currency()])->all());
+                $r['margin_percent'], $r['collected'], $r['draft_total'], $r['estimate']['project_estimated_minutes'], $r['estimate']['logged_minutes'], $r['estimate']['used_percent'], $r['estimate']['status'], BiReport::currency()])->all());
     }
 
     public function clientsExport(Request $request): StreamedResponse
@@ -297,7 +297,7 @@ class BiController extends Controller
 
         return $this->csv("bi-cash-flow_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
             $vi ? ['Tháng', 'Hoá đơn phát hành', 'Tiền đã thu', 'Hoá đơn nháp', 'Tiền tệ']
-                : ['Month', 'Issued', 'Collected', 'Draft', 'Currency'],
+                : ['Month', 'Issued', 'Collected', 'Draft', 'Estimated minutes', 'Logged minutes', 'Used %', 'Estimate status', 'Currency'],
             collect($flow['months'])->map(fn ($m) => [$m['month'], $m['issued'], $m['collected'], $m['draft'], BiReport::currency()])->all());
     }
 

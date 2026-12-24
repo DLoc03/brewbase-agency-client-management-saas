@@ -138,11 +138,39 @@ export interface ProjectExpensePayload {
   spent_on: string;
 }
 
+export type ProjectEstimateStatus = "not_set" | "on_track" | "warning_80" | "over_100";
+
+export interface ProjectEstimateFigures {
+  project_estimated_minutes: number | null;
+  logged_minutes: number;
+  billable_minutes: number;
+  non_billable_minutes: number;
+  remaining_minutes: number | null;
+  used_percent: number | null;
+  status: ProjectEstimateStatus;
+  task_estimated_minutes: number;
+  tasks_missing_estimate: number;
+  progress_percent: number;
+  forecast_total_minutes: number | null;
+  forecast_over_minutes: number | null;
+  scope_creep_risk: boolean;
+}
+
+export interface ProjectEstimateHistoryRow {
+  id: number;
+  old_minutes: number | null;
+  new_minutes: number | null;
+  reason: string | null;
+  changed_by_name: string | null;
+  created_at: string | null;
+}
+
 export interface ProfitabilityHours {
   total_minutes: number;
   billable_minutes: number;
   non_billable_minutes: number;
   estimated_minutes: number;
+  estimate?: ProjectEstimateFigures;
   by_member: {
     membership_id: number;
     name: string | null;

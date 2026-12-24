@@ -30,6 +30,7 @@ class ProjectResource extends JsonResource
             'start_date' => $this->start_date?->toDateString(),
             'due_date' => $this->due_date?->toDateString(),
             'budget' => $this->budget,
+            'estimated_minutes' => $this->estimated_minutes !== null ? (int) $this->estimated_minutes : null,
             'invoiced_total' => number_format($invoicedTotal, 2, '.', ''),
             'draft_total' => number_format($this->draftTotal(), 2, '.', ''),
             'collected_total' => number_format($this->collectedTotal(), 2, '.', ''),

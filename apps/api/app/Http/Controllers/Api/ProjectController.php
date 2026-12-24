@@ -7,6 +7,8 @@ use App\Http\Requests\Projects\StoreProjectRequest;
 use App\Http\Requests\Projects\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
+use App\Models\ProjectEstimateHistory;
+use App\Support\Tenant;
 use App\Models\Task;
 use App\Models\TaskChecklistItem;
 use App\Models\TaskComment;
@@ -55,7 +57,18 @@ class ProjectController extends Controller
 
     public function store(StoreProjectRequest $request): JsonResponse
     {
-        $project = Project::create($request->validated());
+        $data = $request->validated();
+        $reason = $data['estimate_change_reason'] ?? null;
+        unset($data['estimate_change_reason']);
+
+        $project = DB::transaction(function () use ($request, $data, $reason) {
+            $project = Project::create($data);
+            if ($project->estimated_minutes !== null) {
+                $this->recordEstimateChange($request, $project, null, (int) $project->estimated_minutes, $reason);
+            }
+
+            return $project;
+        });
 
         // FIX-005 pattern: reload so column defaults are reflected.
         $project = $this->withProgress($project->newQuery()->whereKey($project->id))
@@ -76,12 +89,56 @@ class ProjectController extends Controller
 
     public function update(UpdateProjectRequest $request, Project $project): ProjectResource
     {
-        $project->update($request->validated());
+        $data = $request->validated();
+        $reason = $data['estimate_change_reason'] ?? null;
+        unset($data['estimate_change_reason']);
+        $oldEstimate = $project->estimated_minutes !== null ? (int) $project->estimated_minutes : null;
+
+        DB::transaction(function () use ($request, $project, $data, $reason, $oldEstimate) {
+            $project->update($data);
+            $newEstimate = $project->estimated_minutes !== null ? (int) $project->estimated_minutes : null;
+            if (array_key_exists('estimated_minutes', $data) && $newEstimate !== $oldEstimate) {
+                $this->recordEstimateChange($request, $project, $oldEstimate, $newEstimate, $reason);
+            }
+        });
 
         $project = $this->withProgress($project->newQuery()->whereKey($project->id))
             ->firstOrFail()->load(['client', 'projectManager']);
 
         return ProjectResource::make($project);
+    }
+
+    /**
+     * Estimated-hours change history (BI-101, Lat 1), newest first.
+     * Hours only — no money — so every project viewer may read it.
+     */
+    public function estimateHistory(Request $request, Project $project): JsonResponse
+    {
+        abort_unless($project->isVisibleTo($request->user()), 404);
+
+        $rows = $project->estimateHistory()->get()->map(fn (ProjectEstimateHistory $row) => [
+            'id' => $row->id,
+            'old_minutes' => $row->old_minutes,
+            'new_minutes' => $row->new_minutes,
+            'reason' => $row->reason,
+            'changed_by_name' => $row->changed_by_name,
+            'created_at' => $row->created_at?->toISOString(),
+        ]);
+
+        return response()->json(['data' => $rows]);
+    }
+
+    private function recordEstimateChange(Request $request, Project $project, ?int $old, ?int $new, ?string $reason): void
+    {
+        ProjectEstimateHistory::create([
+            'agency_id' => Tenant::id(),
+            'project_id' => $project->id,
+            'old_minutes' => $old,
+            'new_minutes' => $new,
+            'reason' => $reason,
+            'changed_by_user_id' => $request->user()?->id,
+            'changed_by_name' => $request->user()?->name,
+        ]);
     }
 
     public function destroy(Project $project): Response

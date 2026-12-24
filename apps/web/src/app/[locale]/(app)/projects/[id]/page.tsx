@@ -823,7 +823,7 @@ export default function ProjectDetailPage() {
 
       {/* RC-3 (FE-049): profitability + project expenses. */}
       {canViewProfitability && (
-        <ProjectProfitabilitySection projectId={id} refreshKey={profitabilityRefresh} />
+        <ProjectProfitabilitySection projectId={id} refreshKey={profitabilityRefresh} canUpdateProject={canUpdateProject} />
       )}
       {canViewExpenses && (
         <ProjectExpensesSection

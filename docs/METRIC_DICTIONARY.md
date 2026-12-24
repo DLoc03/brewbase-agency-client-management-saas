@@ -39,9 +39,10 @@ difference next to the figure.
 | Project profit ("Lợi nhuận dự án") | Issued revenue net of linked pass-through principal, plus markup, minus labour cost, minus internal expenses. Flagged incomplete while snapshots are missing. | Above | Period or lifetime |
 | Client profit | Project profit summed over the client's projects. Internal time linked to a client is not project cost until an allocation rule is decided. | Above | Period or lifetime |
 | Operating profit ("Lợi nhuận vận hành") | Project profit minus internal time cost and agency operating costs. Not yet measurable until internal time and operating costs exist (later slices); never present project profit as company profit before then. | Later slices | Period |
-| Unbilled work ("Chưa xuất hoá đơn") | Billable time and pass-through expenses not linked to any invoice line (`invoice_item_id` null), valued at billable snapshot / converted amount plus markup. Missing billable snapshots are reported as minutes apart. | `time_entries`, `project_expenses` | At read time |
+| Unbilled work ("Chưa xuất hoá đơn") | Billable time and pass-through expenses not linked to any invoice line (`invoice_item_id` null), valued at billable snapshot / converted amount plus markup. Missing billable snapshots are reported as minutes apart. Deleting a draft or cancelling a sent invoice releases its records back to unbilled; a cancelled invoice never keeps records billed. | `time_entries`, `project_expenses` | At read time |
 | Capacity utilisation | Logged minutes over period capacity; capacity is pro-rated by day and not yet minus leave until the leave slice lands, and says so. | Membership weekly capacity | Period |
 | Billable rate | Billable minutes over logged minutes. Distinct from capacity utilisation. | `time_entries.billable` | Period |
+| Project estimated hours ("Tổng giờ dự kiến") | Committed hours of one project in exact minutes, optional; null is missing, never zero. Used percent = lifetime logged / estimate; status `warning_80` at >= 80%, `over_100` above 100%. Pace forecast = logged / task-completion share, null without estimate, logged time or completed tasks; forecast above the commitment flags scope-creep risk. Every change is kept in `project_estimate_history` with old/new, reason and actor. | `projects.estimated_minutes`, `time_entries`, `tasks` | Lifetime |
 
 ## Worked example (standard scenario)
 
@@ -70,6 +71,10 @@ inferred from a hand-written line.
 
 ## Change log
 
+- 2026-12-24 (DEC-045, Lat 1 / BI-101): project estimated hours
+  added with change history, 80%/100% thresholds and pace forecast;
+  BI data quality now counts active projects with no project-level
+  estimate set.
 - 2026-12-23 (DEC-045, Lat 0): issued-revenue definition unified
   across Reports, project/client figures and BI (previously Reports
   and project totals included drafts); draft totals reported apart;

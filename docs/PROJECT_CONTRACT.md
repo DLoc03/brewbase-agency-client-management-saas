@@ -22,6 +22,7 @@ Approved by the project owner on 2026-11-22 (DEC-016). This contract is the sing
 - `project_manager_id` (FK users, nullable — the person in charge; must belong to the same agency, cross-tenant checked).
 - `start_date`, `due_date` (date, nullable).
 - `budget` (decimal, nullable — a single budget figure; currency is implicitly the workspace base currency, feeds Group 5 later).
+- `estimated_minutes` (unsigned integer, nullable — total estimated/committed hours of the project in exact minutes, BI-101 Lat 1. Optional at creation; null means not set and is reported as missing, never as zero. Every change appends a `project_estimate_history` row: old/new minutes (null = not set), optional reason, actor name snapshot, timestamp. `GET /projects/{project}/estimate-history` (`projects.view`) returns the history newest first; hours carry no money, so project viewers may read it. Profitability and BI expose the same `estimate` figures: logged/billable/non-billable minutes, remaining, used percent, status `not_set`/`on_track`/`warning_80` (>= 80% used)/`over_100` (> 100%), total task estimates, tasks missing an estimate, and a pace forecast `logged / task-progress share` (null without an estimate, logged time, or completed tasks) with a scope-creep flag when the forecast exceeds the commitment.
 - Timestamps, soft deletes.
 
 ### Table `project_members` (pivot — who works in this project)

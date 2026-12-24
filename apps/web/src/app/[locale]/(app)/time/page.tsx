@@ -496,19 +496,26 @@ export default function TimePage() {
                     ),
                   },
                   {
-                    key: "project",
-                    header: t("fields.project"),
+                    key: "work",
+                    header: t("fields.workItem"),
                     width: "w-[24%]",
                     render: (r) => (
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-foreground">
+                      <span className="block min-w-0">
+                        <span
+                          className="block truncate font-medium text-foreground"
+                          title={
+                            r.entry_type === "internal"
+                              ? internalActivityLabel(r, (k) => t(k))
+                              : (r.task?.title ?? r.project?.name ?? undefined)
+                          }
+                        >
                           {r.entry_type === "internal"
                             ? internalActivityLabel(r, (k) => t(k))
-                            : (r.project?.name ?? "—")}
+                            : (r.task?.title ?? r.project?.name ?? "—")}
                         </span>
-                        {r.task && (
+                        {r.entry_type !== "internal" && r.task && r.project && (
                           <span className="block truncate text-xs text-muted-foreground">
-                            {r.task.title}
+                            {r.project.name}
                           </span>
                         )}
                         {r.entry_type === "internal" && (r.client || r.lead) && (
@@ -517,7 +524,12 @@ export default function TimePage() {
                           </span>
                         )}
                         {r.note && (
-                          <span className="block truncate text-xs text-muted-foreground">{r.note}</span>
+                          <span
+                            className="block truncate text-xs text-muted-foreground"
+                            title={r.note}
+                          >
+                            {r.note}
+                          </span>
                         )}
                       </span>
                     ),
@@ -575,15 +587,24 @@ export default function TimePage() {
                       <p className="truncate font-medium">
                         {r.entry_type === "internal"
                           ? internalActivityLabel(r, (k) => t(k))
-                          : (r.project?.name ?? "—")}
+                          : (r.task?.title ?? r.project?.name ?? "—")}
                       </p>
-                      {r.task && (
-                        <p className="truncate text-xs text-muted-foreground">{r.task.title}</p>
+                      {r.entry_type !== "internal" && r.task && r.project && (
+                        <p className="truncate text-xs text-muted-foreground">{r.project.name}</p>
+                      )}
+                      {r.entry_type === "internal" && (r.client || r.lead) && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {r.client?.name ?? r.lead?.name}
+                        </p>
                       )}
                       <p className="mt-1 text-xs text-muted-foreground">
                         {r.member?.name ?? "—"} · {fmtWhen(r.started_at)}
                       </p>
-                      {r.note && <p className="mt-1 truncate text-sm text-muted-foreground">{r.note}</p>}
+                      {r.note && (
+                        <p className="mt-1 truncate text-xs text-muted-foreground" title={r.note}>
+                          {r.note}
+                        </p>
+                      )}
                       <div className="mt-2">{badges(r)}</div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">

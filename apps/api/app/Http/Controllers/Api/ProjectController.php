@@ -17,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Project management (docs/PROJECT_CONTRACT.md). Permissions are
@@ -141,8 +142,20 @@ class ProjectController extends Controller
         ]);
     }
 
-    public function destroy(Project $project): Response
+    public function destroy(Request $request, Project $project): Response
     {
+        // Typed-confirmation guard: the caller must send the exact
+        // project name, so a stray click (or a bare API call) cannot
+        // delete a project. The UI asks the user to type the name.
+        $data = $request->validate([
+            'confirmation_name' => ['required', 'string'],
+        ]);
+        if (trim($data['confirmation_name']) !== trim($project->name)) {
+            throw ValidationException::withMessages([
+                'confirmation_name' => __('api.project_delete_confirmation_mismatch'),
+            ]);
+        }
+
         // Soft delete with a soft cascade (DEC-016.4): the project's
         // milestones, tasks and their comments/checklist items are
         // soft-deleted with it; nothing is hard-deleted.

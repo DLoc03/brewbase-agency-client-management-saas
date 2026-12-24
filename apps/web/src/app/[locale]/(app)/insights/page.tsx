@@ -457,7 +457,7 @@ function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                           {money(row.revenue, currency, locale)}
                         </td>
                         <td
-                          className={`px-4 py-3 text-right font-semibold tabular-nums ${profitClass(row.profit)}`}
+                          className={`px-4 py-3 text-right font-medium tabular-nums ${profitClass(row.profit)}`}
                         >
                           {money(row.profit, currency, locale)}
                         </td>
@@ -477,7 +477,7 @@ function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                         </td>
                       </tr>
                     ))}
-                    <tr className="bg-slate-50/60 font-semibold">
+                    <tr className="bg-slate-50/60 font-medium">
                       <td className="px-4 py-3">{t("total")}</td>
                       <td className="px-4 py-3 text-right tabular-nums">
                         {money(data.totals.revenue, currency, locale)}
@@ -531,7 +531,7 @@ function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                           <dt className="truncate text-xs text-muted-foreground">
                             {t(key)}
                           </dt>
-                          <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                          <dd className="truncate font-medium tabular-nums">{value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -657,7 +657,7 @@ function ClientsTab({ period, currency, locale, t, onForbidden, openDrill }: Tab
                       <td className="px-4 py-3 text-right tabular-nums">
                         {formatPercent(row.revenue_share_percent, locale) ?? "—"}
                       </td>
-                      <td className={`px-4 py-3 text-right font-semibold tabular-nums ${profitClass(row.profit)}`}>
+                      <td className={`px-4 py-3 text-right font-medium tabular-nums ${profitClass(row.profit)}`}>
                         {money(row.profit, currency, locale)}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums">
@@ -702,7 +702,7 @@ function ClientsTab({ period, currency, locale, t, onForbidden, openDrill }: Tab
                         <dt className="truncate text-xs text-muted-foreground">
                           {t(key)}
                         </dt>
-                        <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                        <dd className="truncate font-medium tabular-nums">{value}</dd>
                       </div>
                     ))}
                   </dl>
@@ -806,7 +806,7 @@ function CashFlowTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                 key={month.month}
                 className="min-w-0 rounded-card bg-card p-4 shadow-soft"
               >
-                <p className="font-semibold tabular-nums">{month.month}</p>
+                <p className="font-medium tabular-nums">{month.month}</p>
                 <dl className="mt-3 space-y-2 text-sm">
                   {(
                     [
@@ -819,7 +819,7 @@ function CashFlowTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                         <dt className="min-w-0 truncate text-muted-foreground">
                           {t(key)}
                         </dt>
-                        <dd className="shrink-0 font-semibold tabular-nums">
+                        <dd className="shrink-0 font-medium tabular-nums">
                           {money(value, currency, locale)}
                         </dd>
                       </div>
@@ -836,7 +836,7 @@ function CashFlowTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
               </article>
             ))}
             <article className="min-w-0 rounded-card bg-slate-50/60 p-4 shadow-soft">
-              <p className="font-semibold">{t("total")}</p>
+              <p className="font-medium">{t("total")}</p>
               <dl className="mt-3 space-y-2 text-sm">
                 {(
                   [
@@ -851,7 +851,7 @@ function CashFlowTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                     <dt className="min-w-0 truncate text-muted-foreground">
                       {t(key)}
                     </dt>
-                    <dd className="shrink-0 font-semibold tabular-nums">
+                    <dd className="shrink-0 font-medium tabular-nums">
                       {money(value, currency, locale)}
                     </dd>
                   </div>
@@ -898,7 +898,7 @@ function CashFlowTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
                     ))}
                   </tr>
                 ))}
-                <tr className="bg-slate-50/60 font-semibold">
+                <tr className="bg-slate-50/60 font-medium">
                   <td className="px-4 py-3">{t("total")}</td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {money(data.totals.issued, currency, locale)}

@@ -23,15 +23,15 @@ export type NavItem = {
 export function useNavItems(): NavItem[] {
   const t = useTranslations("Shell.nav");
   return [
-    { key: "dashboard", href: "/dashboard", icon: "layout-dashboard", group: "overview" },
-    { key: "leads", href: "/leads", icon: "users", group: "management" },
-    { key: "clients", href: "/clients", icon: "building-2", group: "management" },
-    { key: "projects", href: "/projects", icon: "folder-kanban", group: "management" },
-    { key: "team", href: "/team/teams", icon: "users", group: "management" },
+    { key: "dashboard", href: "/dashboard", icon: "layout-dashboard", group: "overview", permissions: ["workspace.view"] },
+    { key: "leads", href: "/leads", icon: "users", group: "management", permissions: ["leads.view"] },
+    { key: "clients", href: "/clients", icon: "building-2", group: "management", permissions: ["clients.view"] },
+    { key: "projects", href: "/projects", icon: "folder-kanban", group: "management", permissions: ["projects.view"] },
+    { key: "team", href: "/team/teams", icon: "users", group: "management", permissions: ["teams.view"] },
     { key: "tasks", href: "/tasks", icon: "check-square", group: "management", disabled: true },
-    { key: "time", href: "/time", icon: "clock", group: "management" },
-    { key: "invoices", href: "/invoices", icon: "receipt", group: "finance" },
-    { key: "reports", href: "/reports", icon: "chart-bar", group: "finance" },
+    { key: "time", href: "/time", icon: "clock", group: "management", permissions: ["time.view"] },
+    { key: "invoices", href: "/invoices", icon: "receipt", group: "finance", permissions: ["invoices.view"] },
+    { key: "reports", href: "/reports", icon: "chart-bar", group: "finance", permissions: ["invoices.view", "projects.view", "clients.view"] },
     {
       key: "insights",
       href: "/insights",

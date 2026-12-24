@@ -183,10 +183,16 @@ export default function ProjectsPage() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!(await confirmAction(t("confirmDelete"), { intent: "delete" }))) return;
+  const handleDelete = async (id: number, name: string) => {
+    if (
+      !(await confirmAction(t("confirmDelete"), {
+        intent: "delete",
+        typedConfirmation: name,
+      }))
+    )
+      return;
     try {
-      await deleteProject(id);
+      await deleteProject(id, name);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("errors.deleteFailed"));
@@ -384,7 +390,7 @@ export default function ProjectsPage() {
                                   label: t("actions.delete"),
                                   icon: "trash-2",
                                   danger: true,
-                                  onClick: () => handleDelete(p.id),
+                                  onClick: () => handleDelete(p.id, p.name),
                                 },
                               ]
                             : []),
@@ -428,7 +434,7 @@ export default function ProjectsPage() {
                                   label: t("actions.delete"),
                                   icon: "trash-2",
                                   danger: true,
-                                  onClick: () => handleDelete(p.id),
+                                  onClick: () => handleDelete(p.id, p.name),
                                 },
                               ]
                             : []),

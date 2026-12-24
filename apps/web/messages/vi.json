@@ -21,6 +21,9 @@
       "delete": "Xóa",
       "revoke": "Thu hồi"
     },
+    "confirm": {
+      "typeToConfirm": "Nhập đúng \"{text}\" để xác nhận"
+    },
     "forbidden": {
       "title": "Bạn không có quyền truy cập trang này",
       "body": "Vai trò hiện tại của bạn không có quyền xem mục này. Nếu cho rằng đây là nhầm lẫn, hãy liên hệ chủ không gian làm việc.",
@@ -2056,7 +2059,8 @@
       "activity": "Hoạt động nội bộ",
       "client": "Khách hàng gắn kèm (tuỳ chọn)",
       "lead": "Lead gắn kèm (tuỳ chọn)",
-      "editReason": "Lý do sửa bản ghi của thành viên khác"
+      "editReason": "Lý do sửa bản ghi của thành viên khác",
+      "workItem": "Công việc"
     },
     "placeholders": {
       "project": "Chọn dự án",

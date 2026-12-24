@@ -65,8 +65,11 @@ export async function updateProject(id: number, payload: Record<string, unknown>
   return res.data;
 }
 
-export async function deleteProject(id: number) {
-  await request(`/api/projects/${id}`, { method: "DELETE" });
+export async function deleteProject(id: number, confirmationName: string) {
+  await request(`/api/projects/${id}`, {
+    method: "DELETE",
+    body: JSON.stringify({ confirmation_name: confirmationName }),
+  });
 }
 
 export async function listMembers(projectId: number) {

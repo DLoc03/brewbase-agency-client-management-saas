@@ -126,7 +126,28 @@ class ProjectModuleTest extends TestCase
         $project = $this->makeProject($owner);
 
         $this->as($admin)->deleteJson('/api/v1/projects/'.$project->id)->assertForbidden();
-        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id)->assertNoContent();
+        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id, [
+            'confirmation_name' => $project->name,
+        ])->assertNoContent();
+        $this->assertSoftDeleted($project);
+    }
+
+    public function test_owner_delete_requires_typed_project_name(): void
+    {
+        $owner = $this->makeUser();
+        $project = $this->makeProject($owner, ['name' => 'Guarded Project']);
+
+        // Missing or wrong typed confirmation: 422, project untouched.
+        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id)
+            ->assertUnprocessable();
+        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id, [
+            'confirmation_name' => 'Wrong Name',
+        ])->assertUnprocessable();
+        $this->assertNotSoftDeleted($project);
+
+        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id, [
+            'confirmation_name' => 'Guarded Project',
+        ])->assertNoContent();
         $this->assertSoftDeleted($project);
     }
 
@@ -153,7 +174,9 @@ class ProjectModuleTest extends TestCase
         $task->comments()->create(['agency_id' => $owner->agency_id, 'author_id' => $owner->id, 'body' => 'note']);
         $task->checklistItems()->create(['title' => 'step']);
 
-        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id)->assertNoContent();
+        $this->as($owner)->deleteJson('/api/v1/projects/'.$project->id, [
+            'confirmation_name' => $project->name,
+        ])->assertNoContent();
 
         $this->assertSoftDeleted($project);
         $this->assertSoftDeleted($milestone);

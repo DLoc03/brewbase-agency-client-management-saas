@@ -61,4 +61,5 @@ return [
     'BACKFILL_RATE_OVERLAP' => 'Ngày hiệu lực đơn giá chồng lấn với một giai đoạn đơn giá đã có của thành viên này.',
     'FILE_DOWNLOAD_LOCKED' => 'File này sẽ mở tải khi hoá đơn của dự án được thanh toán đủ.',
     'FILE_VERSION_IN_APPROVAL' => 'Phiên bản file này đang gắn với một yêu cầu duyệt nên không xoá được. Hãy tải lên một phiên bản mới thay thế.',
+    'project_delete_confirmation_mismatch' => 'Nhập đúng tên dự án để xác nhận xoá.',
 ];

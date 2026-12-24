@@ -21,6 +21,9 @@
       "delete": "Delete",
       "revoke": "Revoke"
     },
+    "confirm": {
+      "typeToConfirm": "Type \"{text}\" exactly to confirm"
+    },
     "forbidden": {
       "title": "You don't have access to this page",
       "body": "Your current role doesn't include permission to view this section. If you think this is a mistake, contact your workspace owner.",
@@ -2056,7 +2059,8 @@
       "activity": "Internal activity",
       "client": "Linked client (optional)",
       "lead": "Linked lead (optional)",
-      "editReason": "Reason for correcting another member's entry"
+      "editReason": "Reason for correcting another member's entry",
+      "workItem": "Work item"
     },
     "placeholders": {
       "project": "Choose a project",

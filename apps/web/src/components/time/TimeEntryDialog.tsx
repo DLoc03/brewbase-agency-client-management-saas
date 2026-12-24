@@ -293,6 +293,21 @@ export function TimeEntryDialog({
                 value={activity}
                 onValueChange={setActivity}
                 options={[
+                  // Keep the entry's current custom category selectable
+                  // with its real name even when it was deactivated (and
+                  // so is absent from the active catalogue) — otherwise
+                  // the Select falls back to showing the raw value.
+                  ...(entry?.internal_activity_category &&
+                  !(catalogue?.custom ?? []).some(
+                    (c) => c.id === entry.internal_activity_category!.id
+                  )
+                    ? [
+                        {
+                          value: `custom:${entry.internal_activity_category.id}`,
+                          label: entry.internal_activity_category.name,
+                        },
+                      ]
+                    : []),
                   ...(catalogue?.standard ?? []).map((key) => ({
                     value: `key:${key}`,
                     label: t(`internalActivities.${key}`),

@@ -547,7 +547,7 @@ function PeopleView({
                       <div className="flex min-w-0 items-center gap-2.5">
                         <Avatar name={row.name} userId={row.user_id} className="h-8 w-8 text-xs" />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{row.name}</p>
+                          <p className="truncate text-sm font-medium">{row.name}</p>
                           <p className="truncate text-xs text-muted-foreground">
                             {t("productivity.openTasks", {
                               open: row.open_tasks,
@@ -615,7 +615,7 @@ function PeopleView({
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={row.name} userId={row.user_id} className="h-8 w-8 text-xs" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{row.name}</p>
+                      <p className="truncate text-sm font-medium">{row.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {t("productivity.openTasks", {
                           open: row.open_tasks,
@@ -644,7 +644,7 @@ function PeopleView({
                   ).map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-                      <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                      <dd className="truncate font-medium tabular-nums">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -777,7 +777,7 @@ function TeamsView({
           <div className="space-y-3 md:hidden">
             {data.rows.map((row) => (
               <article key={row.team_id} className="min-w-0 rounded-card bg-card p-4 shadow-soft">
-                <p className="truncate text-sm font-semibold">{row.team_name}</p>
+                <p className="truncate text-sm font-medium">{row.team_name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {t("productivity.memberCount", { count: row.member_count })}
                 </p>
@@ -798,7 +798,7 @@ function TeamsView({
                   ).map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-                      <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                      <dd className="truncate font-medium tabular-nums">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -909,7 +909,7 @@ function TrendView({
               ).map(([name, value]) => (
                 <div key={name} className="min-w-0">
                   <dt className="truncate text-xs text-muted-foreground">{name}</dt>
-                  <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                  <dd className="truncate font-medium tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -1003,7 +1003,7 @@ function UnbilledView({
                 className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{row.project_name ?? "—"}</p>
+                  <p className="truncate text-sm font-medium">{row.project_name ?? "—"}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {formatMinutes(row.minutes)} ·{" "}
                     {t("productivity.entryCount", { count: row.entries })}
@@ -1048,7 +1048,7 @@ function UnbilledView({
               <article key={row.membership_id} className="min-w-0 rounded-card bg-card p-4 shadow-soft">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar name={row.name ?? "?"} userId={row.user_id} className="h-8 w-8 text-xs" />
-                  <p className="min-w-0 truncate text-sm font-semibold">{row.name ?? "—"}</p>
+                  <p className="min-w-0 truncate text-sm font-medium">{row.name ?? "—"}</p>
                 </div>
                 <p className="mt-2 text-sm tabular-nums">
                   {formatMinutes(row.minutes)}

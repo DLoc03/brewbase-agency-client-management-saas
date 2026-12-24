@@ -418,7 +418,7 @@ export default function ProjectDetailPage() {
           if (entry.isIntersecting) setActiveZone(entry.target.id);
         }
       },
-      { rootMargin: "-160px 0px -60% 0px" }
+      { rootMargin: "-96px 0px -60% 0px" }
     );
     zones.forEach((z) => {
       const el = document.getElementById(z.id);
@@ -771,9 +771,15 @@ export default function ProjectDetailPage() {
           <button
             type="button"
             onClick={async () => {
-              if (!(await confirmAction(t("confirmDelete"), { intent: "delete" }))) return;
+              if (
+                !(await confirmAction(t("confirmDelete"), {
+                  intent: "delete",
+                  typedConfirmation: project.name,
+                }))
+              )
+                return;
               try {
-                await deleteProject(id);
+                await deleteProject(id, project.name);
                 router.push("/projects");
               } catch (e) {
                 setError(e instanceof Error ? e.message : t("errors.deleteFailed"));
@@ -810,12 +816,12 @@ export default function ProjectDetailPage() {
         <div className="flex flex-wrap gap-x-8 gap-y-3">
           <button type="button" onClick={() => scrollToZone("zone-work")} className="text-left">
             <p className="text-xs text-muted-foreground">{t("detail.health.progress")}</p>
-            <p className="font-medium tabular-nums">{pct}% · {done}/{total}</p>
+            <p className="text-sm font-semibold tabular-nums">{pct}% · {done}/{total}</p>
           </button>
           {canViewHours && profitability && (
             <button type="button" onClick={() => scrollToZone("zone-hours")} className="text-left">
               <p className="text-xs text-muted-foreground">{t("detail.health.hours")}</p>
-              <p className="font-medium tabular-nums">
+              <p className="text-sm font-semibold tabular-nums">
                 {profitability.hours.estimate?.project_estimated_minutes != null
                   ? t("detail.health.hoursValue", {
                       logged: formatMinutes(profitability.hours.total_minutes),
@@ -833,12 +839,12 @@ export default function ProjectDetailPage() {
           )}
           <div>
             <p className="text-xs text-muted-foreground">{t("detail.health.dueDate")}</p>
-            <p className="font-medium tabular-nums">{project.due_date ?? "—"}</p>
+            <p className="text-sm font-semibold tabular-nums">{project.due_date ?? "—"}</p>
           </div>
           {nextMilestone && (
             <button type="button" onClick={() => scrollToZone("zone-work")} className="min-w-0 text-left">
               <p className="text-xs text-muted-foreground">{t("detail.health.nextMilestone")}</p>
-              <p className="max-w-[220px] truncate font-medium">
+              <p className="max-w-[220px] truncate text-sm font-semibold">
                 {nextMilestone.name}
                 {nextMilestone.due_date ? ` · ${nextMilestone.due_date}` : ""}
               </p>
@@ -847,20 +853,20 @@ export default function ProjectDetailPage() {
           {canViewClientZone && (
             <button type="button" onClick={() => scrollToZone("zone-client")} className="text-left">
               <p className="text-xs text-muted-foreground">{t("detail.health.pendingApprovals")}</p>
-              <p className="font-medium tabular-nums">{pendingApprovals}</p>
+              <p className="text-sm font-semibold tabular-nums">{pendingApprovals}</p>
             </button>
           )}
           {canViewFinance && roles.some((r) => ["agency_owner", "admin", "accountant"].includes(r)) && (
             <>
               <button type="button" onClick={() => scrollToZone("zone-finance")} className="text-left">
                 <p className="text-xs text-muted-foreground">{t("detail.health.budgetRemaining")}</p>
-                <p className="font-medium tabular-nums">
+                <p className="text-sm font-semibold tabular-nums">
                   {formatMoney(project.remaining_budget, currency, locale) || "—"}
                 </p>
               </button>
               <button type="button" onClick={() => scrollToZone("zone-finance")} className="text-left">
                 <p className="text-xs text-muted-foreground">{t("detail.health.invoiced")}</p>
-                <p className="font-medium tabular-nums">
+                <p className="text-sm font-semibold tabular-nums">
                   {formatMoney(project.invoiced_total, currency, locale) || "0"}
                 </p>
               </button>
@@ -872,7 +878,7 @@ export default function ProjectDetailPage() {
       {/* DEC-047 anchor bar: only zones this role can see. */}
       <nav
         aria-label={t("detail.zones.anchorLabel")}
-        className="sticky top-16 z-20 -mx-1 overflow-x-auto rounded-card bg-card/95 px-2 py-2 shadow-soft backdrop-blur"
+        className="sticky top-2 z-20 -mx-1 overflow-x-auto overflow-y-hidden rounded-card bg-card px-2 py-2 shadow-soft"
       >
         <div className="flex gap-1 whitespace-nowrap">
           {zones.map((z) => (
@@ -893,26 +899,26 @@ export default function ProjectDetailPage() {
         </div>
       </nav>
 
-      <div id="zone-overview" className="scroll-mt-36 space-y-6">
+      <div id="zone-overview" className="scroll-mt-20 space-y-6">
       {/* Overview */}
       <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
         <h2 className="mb-4 text-lg font-semibold">{t("detail.overview")}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.client")}</p>
-            <p className="break-words font-medium">{project.client?.name ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.client?.name ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.manager")}</p>
-            <p className="break-words font-medium">{project.project_manager?.name ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.project_manager?.name ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.startDate")}</p>
-            <p className="break-words font-medium">{project.start_date ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.start_date ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.dueDate")}</p>
-            <p className="break-words font-medium">{project.due_date ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.due_date ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.status")}</p>
@@ -931,7 +937,7 @@ export default function ProjectDetailPage() {
                 className="mt-1 w-[170px]"
               />
             ) : (
-              <p className="font-medium">{t(`statuses.${project.status}`)}</p>
+              <p className="text-sm font-semibold">{t(`statuses.${project.status}`)}</p>
             )}
           </div>
           <div className="sm:col-span-2">
@@ -943,7 +949,7 @@ export default function ProjectDetailPage() {
                   style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                 />
               </div>
-              <span className="text-sm font-medium tabular-nums">
+              <span className="text-sm font-semibold tabular-nums">
                 {pct}% · {done}/{total}
               </span>
             </div>
@@ -1078,7 +1084,7 @@ export default function ProjectDetailPage() {
       )}
       </div>
 
-      <div id="zone-work" className="scroll-mt-36 space-y-6">
+      <div id="zone-work" className="scroll-mt-20 space-y-6">
       {/* Milestones */}
       <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
         <div className="mb-4 flex items-center justify-between">
@@ -1454,7 +1460,7 @@ export default function ProjectDetailPage() {
       </div>
 
       {canViewHours && (
-        <div id="zone-hours" className="scroll-mt-36 space-y-6">
+        <div id="zone-hours" className="scroll-mt-20 space-y-6">
           <ProjectProfitabilitySection
             projectId={id}
             variant="hours"
@@ -1470,7 +1476,7 @@ export default function ProjectDetailPage() {
       )}
 
       {canViewClientZone && (
-        <div id="zone-client" className="scroll-mt-36 space-y-6">
+        <div id="zone-client" className="scroll-mt-20 space-y-6">
         {/* Client Portal (FE-023) */}
         <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
           <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -1840,7 +1846,7 @@ export default function ProjectDetailPage() {
       )}
 
       {showFinanceZone && (
-        <div id="zone-finance" className="scroll-mt-36 space-y-6">
+        <div id="zone-finance" className="scroll-mt-20 space-y-6">
           {/* Budget reconciliation (read-only, BE-008 / FINANCE_CONTRACT §6),
               gated by projects.finance.view since DEC-047. */}
           {canViewFinance && (
@@ -1857,13 +1863,13 @@ export default function ProjectDetailPage() {
           <div className="grid gap-4 sm:grid-cols-4">
             <div>
               <p className="text-xs text-muted-foreground">{t("fields.budget")}</p>
-              <p className="font-medium tabular-nums">
+              <p className="text-sm font-semibold tabular-nums">
                 {project.budget != null ? formatMoney(project.budget, currency, locale) : "—"}
               </p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t("budget.invoiced")}</p>
-              <p className="font-medium tabular-nums text-blue-700">
+              <p className="text-sm font-semibold tabular-nums text-blue-700">
                 {formatMoney(project.invoiced_total, currency, locale) || "0"}
               </p>
               {Number(project.draft_total || 0) > 0 && (
@@ -1874,13 +1880,13 @@ export default function ProjectDetailPage() {
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t("budget.collected")}</p>
-              <p className="font-medium tabular-nums text-green-700">
+              <p className="text-sm font-semibold tabular-nums text-green-700">
                 {formatMoney(project.collected_total, currency, locale) || "0"}
               </p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">{t("budget.remaining")}</p>
-              <p className="font-medium tabular-nums text-foreground">
+              <p className="text-sm font-semibold tabular-nums text-foreground">
                 {formatMoney(project.remaining_budget ?? (project.budget != null ? Number(project.budget) - Number(project.invoiced_total || 0) : null), currency, locale) || "—"}
               </p>
             </div>

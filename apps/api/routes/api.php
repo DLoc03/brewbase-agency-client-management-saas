@@ -251,6 +251,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->middleware('permission:projects.view');
     Route::patch('/projects/{project}', [ProjectController::class, 'update'])->middleware('permission:projects.update');
     Route::delete('/projects/{project}', [ProjectController::class, 'destroy'])->middleware('permission:projects.delete');
+    Route::get('/projects/{project}/estimate-history', [ProjectController::class, 'estimateHistory'])->middleware('permission:projects.view');
     Route::get('/projects/{project}/timeline', [ProjectController::class, 'timeline'])->middleware('permission:projects.view');
 
     Route::get('/projects/{project}/members', [ProjectMemberController::class, 'index'])->middleware('permission:projects.view');

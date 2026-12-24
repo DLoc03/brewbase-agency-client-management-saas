@@ -33,6 +33,7 @@ export type ProjectProfitRow = ProfitFigures & {
   client_name: string | null;
   status: string;
   lifetime: ProfitFigures;
+  estimate?: import("@/lib/time/types").ProjectEstimateFigures;
 };
 
 export type ClientProfitRow = Omit<ProfitFigures, "has_manual_conversion"> & {

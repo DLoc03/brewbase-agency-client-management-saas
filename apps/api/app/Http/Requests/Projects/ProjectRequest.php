@@ -39,6 +39,12 @@ abstract class ProjectRequest extends FormRequest
             'start_date' => ['nullable', 'date'],
             'due_date' => ['nullable', 'date'],
             'budget' => ['nullable', 'numeric', 'min:0'],
+            // Lat 1 (BI-101): total estimated/committed hours of the
+            // project, exact minutes. Optional (PO default: not
+            // required at creation); null means not set, never zero,
+            // so a set value must be at least one minute.
+            'estimated_minutes' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'estimate_change_reason' => ['nullable', 'string', 'max:500'],
         ];
     }
 

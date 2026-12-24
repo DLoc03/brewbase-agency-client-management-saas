@@ -31,6 +31,7 @@ export interface Project {
   start_date: string | null;
   due_date: string | null;
   budget: string | number | null;
+  estimated_minutes?: number | null;
   tasks_count: number | null;
   tasks_done_count: number | null;
   progress_percent: number | null;

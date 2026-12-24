@@ -108,6 +108,9 @@ class BiReport
         $period = self::projectFigures($project->id, $from, $to);
         $lifetime = self::projectFigures($project->id, null, null);
 
+        $entries = TimeEntry::query()->where('project_id', $project->id)->get();
+        $tasks = $project->tasks()->get();
+
         return array_merge([
             'project_id' => $project->id,
             'project_name' => $project->name,
@@ -116,6 +119,9 @@ class BiReport
             'status' => $project->status,
         ], self::presentFigures($period), [
             'lifetime' => self::presentFigures($lifetime),
+            // Lat 1 (BI-101): committed hours vs lifetime logged,
+            // same computation as the profitability screen.
+            'estimate' => ProjectEstimate::figures($project, $entries, $tasks),
         ]);
     }
 
@@ -374,9 +380,10 @@ class BiReport
         $unbilledValue = (float) $unbilled->whereNotNull('billable_rate_snapshot')
             ->sum(fn (TimeEntry $e) => $e->duration_minutes / 60 * (float) $e->billable_rate_snapshot);
 
-        $active = Project::query()->whereIn('status', [Project::STATUS_DRAFT, Project::STATUS_IN_PROGRESS, Project::STATUS_ON_HOLD])
-            ->withSum('tasks', 'estimated_minutes')->get();
-        $missingEstimate = $active->filter(fn (Project $p) => (int) ($p->tasks_sum_estimated_minutes ?? 0) === 0);
+        // Lat 1 (BI-101): missing estimate means the project has no
+        // committed hours set (null), not that its tasks sum to zero.
+        $active = Project::query()->whereIn('status', [Project::STATUS_DRAFT, Project::STATUS_IN_PROGRESS, Project::STATUS_ON_HOLD])->get();
+        $missingEstimate = $active->filter(fn (Project $p) => $p->estimated_minutes === null);
 
         $costNoInvoice = Project::query()->get()->filter(function (Project $p) {
             $hasCost = TimeEntry::query()->where('project_id', $p->id)->exists()

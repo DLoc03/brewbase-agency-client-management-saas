@@ -68,6 +68,7 @@ export default function ProjectsPage() {
     start_date: "",
     due_date: "",
     budget: "",
+    estimated_hours: "",
   });
 
   useEffect(() => {
@@ -158,6 +159,9 @@ export default function ProjectsPage() {
         start_date: form.start_date || null,
         due_date: form.due_date || null,
         budget: form.budget ? Number(form.budget) : null,
+        estimated_minutes: form.estimated_hours
+          ? Math.round(Number(form.estimated_hours) * 60)
+          : null,
       });
       setShowCreate(false);
       setForm({
@@ -169,6 +173,7 @@ export default function ProjectsPage() {
         start_date: "",
         due_date: "",
         budget: "",
+        estimated_hours: "",
       });
       await load();
     } catch (e) {
@@ -553,6 +558,18 @@ export default function ProjectsPage() {
                   placeholder={t("placeholders.budget")}
                   value={form.budget}
                   onChange={(e) => setForm({ ...form, budget: e.target.value })}
+                  className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">{t("fields.estimatedHours")}</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  placeholder="100"
+                  value={form.estimated_hours}
+                  onChange={(e) => setForm({ ...form, estimated_hours: e.target.value })}
                   className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
                 />
               </div>

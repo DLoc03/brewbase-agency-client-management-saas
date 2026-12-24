@@ -7,8 +7,9 @@ import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
-import { formatMinutes, getProjectProfitability } from "@/lib/time/api";
-import type { ProjectProfitability } from "@/lib/time/types";
+import { formatMinutes, getProjectEstimateHistory, getProjectProfitability } from "@/lib/time/api";
+import { updateProject } from "@/lib/projects/api";
+import type { ProjectEstimateHistoryRow, ProjectProfitability } from "@/lib/time/types";
 
 /**
  * Project profitability section (FE-049, DEC-041 RC-3). The UI
@@ -19,8 +20,10 @@ import type { ProjectProfitability } from "@/lib/time/types";
 export function ProjectProfitabilitySection({
   projectId,
   refreshKey = 0,
+  canUpdateProject = false,
 }: {
   projectId: number;
+  canUpdateProject?: boolean;
   /** Bumped by the parent after task/expense mutations so the
    *  aggregate refetches instead of going stale until reload. */
   refreshKey?: number;
@@ -32,12 +35,21 @@ export function ProjectProfitabilitySection({
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [estimateHours, setEstimateHours] = useState("");
+  const [estimateReason, setEstimateReason] = useState("");
+  const [estimateSaving, setEstimateSaving] = useState(false);
+  const [estimateSaved, setEstimateSaved] = useState(false);
+  const [history, setHistory] = useState<ProjectEstimateHistoryRow[] | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setData(await getProjectProfitability(projectId));
+      const loaded = await getProjectProfitability(projectId);
+      setData(loaded);
+      const est = loaded.hours.estimate?.project_estimated_minutes;
+      setEstimateHours(est != null ? String(est / 60) : "");
       setHasLoaded(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("profitability.errors.loadFailed"));
@@ -49,6 +61,41 @@ export function ProjectProfitabilitySection({
   useEffect(() => {
     load();
   }, [load, refreshKey]);
+
+  const saveEstimate = async (clear: boolean) => {
+    setEstimateSaving(true);
+    setEstimateSaved(false);
+    setError(null);
+    try {
+      await updateProject(projectId, {
+        estimated_minutes: clear
+          ? null
+          : Math.round(Number(estimateHours) * 60),
+        estimate_change_reason: estimateReason || null,
+      });
+      setEstimateReason("");
+      setHistory(null);
+      await load();
+      setEstimateSaved(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("profitability.estimate.saveFailed"));
+    } finally {
+      setEstimateSaving(false);
+    }
+  };
+
+  const toggleHistory = async () => {
+    if (history !== null) {
+      setHistory(null);
+      return;
+    }
+    setHistoryError(null);
+    try {
+      setHistory(await getProjectEstimateHistory(projectId));
+    } catch {
+      setHistoryError(t("profitability.estimate.loadHistoryFailed"));
+    }
+  };
 
   const showSkeleton = useColdSkeleton(loading && !hasLoaded);
   const money = data?.money;
@@ -248,6 +295,182 @@ export function ProjectProfitabilitySection({
                   </div>
                 </div>
               </>
+            )}
+
+            {data.hours.estimate && (
+              <div className="rounded-card bg-slate-50 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{t("profitability.estimate.title")}</h3>
+                  {data.hours.estimate.status === "not_set" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      <Icon name="alert-triangle" className="h-3.5 w-3.5" />
+                      {t("profitability.estimate.notSet")}
+                    </span>
+                  ) : data.hours.estimate.status === "over_100" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800">
+                      <Icon name="alert-triangle" className="h-3.5 w-3.5" />
+                      {t("profitability.estimate.over100")}
+                    </span>
+                  ) : data.hours.estimate.status === "warning_80" ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                      <Icon name="alert-triangle" className="h-3.5 w-3.5" />
+                      {t("profitability.estimate.warning80")}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                      <Icon name="check" className="h-3.5 w-3.5" />
+                      {t("profitability.estimate.onTrack")}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("profitability.estimate.description")}
+                </p>
+                {data.hours.estimate.project_estimated_minutes === null ? (
+                  <p className="mt-3 text-sm text-amber-800">
+                    {t("profitability.estimate.notSetNote")}
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      {statCard("clock", t("profitability.estimate.estimated"), formatMinutes(data.hours.estimate.project_estimated_minutes))}
+                      {statCard("clock", t("profitability.fields.hoursTotal"), formatMinutes(data.hours.estimate.logged_minutes))}
+                      {statCard("clock", t("profitability.estimate.remaining"), formatMinutes(data.hours.estimate.remaining_minutes ?? 0), (data.hours.estimate.remaining_minutes ?? 0) < 0 ? "text-red-700" : "")}
+                      {statCard("chart-bar", t("profitability.estimate.used"), percent(data.hours.estimate.used_percent))}
+                    </div>
+                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden>
+                      <div
+                        className={`h-full rounded-full ${data.hours.estimate.status === "over_100" ? "bg-red-500" : data.hours.estimate.status === "warning_80" ? "bg-amber-500" : "bg-emerald-500"}`}
+                        style={{ width: `${Math.min(data.hours.estimate.used_percent ?? 0, 100)}%` }}
+                      />
+                    </div>
+                  </>
+                )}
+                <div className="mt-3 grid gap-6 lg:grid-cols-2">
+                  <div className="min-w-0">
+                    {detailRow(t("profitability.estimate.taskEstimate"), formatMinutes(data.hours.estimate.task_estimated_minutes))}
+                    {data.hours.estimate.tasks_missing_estimate > 0 &&
+                      detailRow(
+                        t("profitability.estimate.tasksMissingEstimate", { count: data.hours.estimate.tasks_missing_estimate }),
+                        "—",
+                        "text-amber-800"
+                      )}
+                  </div>
+                  <div className="min-w-0">
+                    {data.hours.estimate.forecast_total_minutes !== null && (
+                      <>
+                        {detailRow(
+                          t("profitability.estimate.forecast"),
+                          formatMinutes(data.hours.estimate.forecast_total_minutes),
+                          data.hours.estimate.scope_creep_risk ? "text-red-700" : ""
+                        )}
+                        <p className="py-1 text-xs text-muted-foreground">
+                          {t("profitability.estimate.forecastNote", { progress: data.hours.estimate.progress_percent })}
+                        </p>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {data.hours.estimate.scope_creep_risk &&
+                  data.hours.estimate.forecast_over_minutes !== null && (
+                    <div className="mt-3 flex items-start gap-2 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+                      <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>
+                        {t("profitability.estimate.scopeCreep", {
+                          duration: formatMinutes(data.hours.estimate.forecast_over_minutes),
+                        })}
+                      </span>
+                    </div>
+                  )}
+                {canUpdateProject && (
+                  <div className="mt-4 space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="text-sm font-medium">{t("profitability.estimate.hoursLabel")}</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          placeholder={t("profitability.estimate.hoursPlaceholder")}
+                          value={estimateHours}
+                          onChange={(e) => setEstimateHours(e.target.value)}
+                          className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-sm font-medium">{t("profitability.estimate.reasonLabel")}</label>
+                        <input
+                          type="text"
+                          placeholder={t("profitability.estimate.reasonPlaceholder")}
+                          value={estimateReason}
+                          onChange={(e) => setEstimateReason(e.target.value)}
+                          className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={estimateSaving || !estimateHours || Number(estimateHours) <= 0}
+                        onClick={() => saveEstimate(false)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-violet-600 px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Icon name="check" className="h-4 w-4" />
+                        {t("profitability.estimate.save")}
+                      </button>
+                      {data.hours.estimate.project_estimated_minutes !== null && (
+                        <button
+                          type="button"
+                          disabled={estimateSaving}
+                          onClick={() => saveEstimate(true)}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+                        >
+                          <Icon name="trash-2" className="h-4 w-4" />
+                          {t("profitability.estimate.clear")}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={toggleHistory}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-violet-700 hover:underline"
+                      >
+                        <Icon name="clock" className="h-4 w-4" />
+                        {t("profitability.estimate.history")}
+                      </button>
+                      {estimateSaved && (
+                        <span className="inline-flex items-center gap-1 text-sm text-emerald-700">
+                          <Icon name="check" className="h-4 w-4" />
+                          {t("profitability.estimate.saved")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {historyError && <p className="mt-2 text-sm text-red-700">{historyError}</p>}
+                {history !== null && (
+                  <div className="mt-3 space-y-1">
+                    {history.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">{t("profitability.estimate.historyEmpty")}</p>
+                    ) : (
+                      history.map((row) => (
+                        <div key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm">
+                          <span className="font-medium tabular-nums">
+                            {t("profitability.estimate.historyChange", {
+                              old: row.old_minutes === null ? t("profitability.estimate.notSetValue") : formatMinutes(row.old_minutes),
+                              new: row.new_minutes === null ? t("profitability.estimate.notSetValue") : formatMinutes(row.new_minutes),
+                            })}
+                          </span>
+                          <span className="text-muted-foreground">
+                            {[row.reason, row.changed_by_name, row.created_at ? new Date(row.created_at).toLocaleString(locale) : null]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
             )}
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

@@ -284,7 +284,12 @@ class OperatingCostController extends Controller
         }
         // Same-currency default, like project expenses: an omitted
         // conversion means the amount already is base currency.
-        if ($required && ($data['converted_amount'] ?? null) === null && isset($data['amount'])) {
+        // Applies on update too — the form leaves the field blank
+        // for base-currency rows, so without this an edited amount
+        // (100 -> 150) kept the stale converted value (100).
+        if (($data['converted_amount'] ?? null) === null && isset($data['amount'])
+            && (! isset($data['currency'])
+                || strtoupper($data['currency']) === strtoupper((string) BiReport::currency()))) {
             $data['converted_amount'] = $data['amount'];
         }
         if ($required && empty($data['spent_on']) && isset($data['period_start'])) {

@@ -219,7 +219,7 @@ class OperatingCostsLat3Test extends TestCase
         // template untouched; cancelling November excludes it.
         $december = $rows[2];
         $this->as($owner)->patchJson("/api/v1/operating-costs/{$december->id}", [
-            'amount' => 150, 'converted_amount' => 150,
+            'amount' => 150, // converted omitted: form leaves it blank for base currency
         ])->assertOk()->assertJsonPath('data.converted_amount', '150.00');
         $this->as($owner)->postJson("/api/v1/operating-costs/{$rows[1]->id}/cancel")
             ->assertOk()->assertJsonPath('data.status', 'cancelled');
@@ -237,7 +237,7 @@ class OperatingCostsLat3Test extends TestCase
 
         // Editing the template shapes future occurrences only.
         $this->as($owner)->patchJson("/api/v1/operating-cost-templates/{$templateId}", [
-            'amount' => 200, 'converted_amount' => 200,
+            'amount' => 200, // converted omitted, same as the form sends
         ])->assertOk();
         $this->as($owner)->postJson("/api/v1/operating-cost-templates/{$templateId}/generate", [
             'until' => '2027-01-31',

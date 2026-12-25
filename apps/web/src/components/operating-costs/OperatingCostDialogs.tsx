@@ -133,7 +133,9 @@ export function OperatingCostFormDialog({
         name: form.name.trim(),
         amount,
         currency: form.currency.trim().toUpperCase(),
-        converted_amount: converted,
+        converted_amount:
+          converted ??
+          (form.currency.trim().toUpperCase() === baseCurrency ? amount : undefined),
         includes_staff_cost: form.includesStaffCost,
         notes: form.notes.trim() || null,
       };

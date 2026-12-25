@@ -43,7 +43,9 @@ difference next to the figure.
 | Agency operating costs ("Chi phí vận hành agency") | Active operating-ledger records (premises, software, marketing, equipment, external services, other) by `spent_on`; recurring monthly/quarterly templates generate real per-period records that are edited/cancelled individually and never rewritten retroactively. Never allocated to projects. No record in the period is missing data (null), never zero; partial month coverage is flagged. Salary-like records carry `includes_staff_cost` and warn when internal time overlaps (double-count risk). Owner-only. | `operating_costs`, `operating_cost_templates` | By `spent_on` |
 | Operating profit ("Lợi nhuận vận hành") | Project profit minus internal-time cost minus agency operating costs. Example: 5,600 − 800 − 1,200 = 3,600. Null while no operating record exists for the period; flagged incomplete for partial coverage, missing internal time or missing snapshots. Project profit alone is never presented as company profit. Owner-only. | Above | Period |
 | Unbilled work ("Chưa xuất hoá đơn") | Billable time and pass-through expenses not linked to any invoice line (`invoice_item_id` null), valued at billable snapshot / converted amount plus markup. Missing billable snapshots are reported as minutes apart. Deleting a draft or cancelling a sent invoice releases its records back to unbilled; a cancelled invoice never keeps records billed. | `time_entries`, `project_expenses` | At read time |
-| Capacity utilisation | Logged minutes over period capacity; capacity is pro-rated by day and not yet minus leave until the leave slice lands, and says so. | Membership weekly capacity | Period |
+| Scheduled minutes ("Giờ lịch") | Minutes from the work schedule over the period: member override when set, otherwise the agency default schedule. No schedule at all is missing data (null, `capacity_complete: false`), never zero; an all-zero schedule is a real zero. | `work_schedules.weekday_minutes` | Period |
+| Real capacity ("Sức chứa thật") | Scheduled minutes − holiday minutes − confirmed leave minutes + confirmed make-up minutes. Per day, holiday deducts first (overlapping holidays count once, capped at the scheduled day), confirmed annual/unpaid leave next (capped at what remains), make-up work adds on top including non-working days; capacity never goes negative. Pending/rejected/cancelled leave never deducts; pending minutes are reported apart. Example: 40h scheduled − 8h confirmed leave = 32h capacity; 30h committed = 93.8%. | `work_schedules`, `holidays`, `leave_records` (confirmed) | Period / week |
+| Capacity utilisation | Logged minutes over real period capacity; committed-week utilisation is committed minutes (logged + remaining estimate) over real weekly capacity, one decimal. Null when capacity is zero or incomplete. | Above | Period / week |
 | Billable rate | Billable minutes over logged minutes, internal time included in the denominator. Distinct from capacity utilisation. | `time_entries.billable` | Period |
 | Project estimated hours ("Tổng giờ dự kiến") | Committed hours of one project in exact minutes, optional; null is missing, never zero. Used percent = lifetime logged / estimate; status `warning_80` at >= 80%, `over_100` above 100%. Pace forecast = logged / task-completion share, null without estimate, logged time or completed tasks; forecast above the commitment flags scope-creep risk. Every change is kept in `project_estimate_history` with old/new, reason and actor. | `projects.estimated_minutes`, `time_entries`, `tasks` | Lifetime |
 
@@ -73,6 +75,13 @@ and profitability screens warn with the amounts. No link is ever
 inferred from a hand-written line.
 
 ## Change log
+
+- 2026-12-25 (DEC-045, Lat 4 / BI-104): real capacity defined —
+  work schedules (agency default + member override), holidays,
+  confirmed annual/unpaid leave and make-up work with per-day
+  priority caps; missing schedule is null/incomplete, never zero;
+  pending leave reported apart. Example 40h − 8h = 32h, 30h
+  committed = 93.8%.
 
 - 2026-12-25 (DEC-045, Lat 3 / BI-103): agency operating-cost
   ledger + recurring templates and the operating-profit layer

@@ -10,6 +10,7 @@ import type {
   ProductivityTeams,
   ProductivityTrend,
   ProductivityUnbilled,
+  ProductivityDrillCapacityRow,
   ProductivityDrillEntry,
   ProductivityDrillTask,
   ApprovalClientRow,
@@ -260,6 +261,18 @@ export async function getProductivityDrillTasks(userId?: number) {
   const res = await request<{
     data: { rows: ProductivityDrillTask[]; total_remaining_estimate_minutes: number };
   }>(`/api/bi/productivity/drill-down/committed-tasks${qs({ user_id: userId })}`);
+  return res.data;
+}
+
+export async function getProductivityDrillCapacity(
+  params: ProductivityParams = {},
+) {
+  const res = await request<{
+    data: {
+      rows: ProductivityDrillCapacityRow[];
+      total_effective_minutes: number;
+    };
+  }>(`/api/bi/productivity/drill-down/capacity${qs(params)}`);
   return res.data;
 }
 

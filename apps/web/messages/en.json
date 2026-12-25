@@ -1737,6 +1737,8 @@
         "internalMissing": "{duration} missing snapshot",
         "capacityOf": "of {capacity} budget",
         "capacityHidden": "hidden while filtering by project/client",
+        "capacityBreakdown": "{scheduled} scheduled − {deducted} holiday/leave + {makeup} make-up",
+        "capacityIncomplete": "Incomplete — missing schedule",
         "unbilledValue": "Estimated value {value}"
       },
       "columns": {
@@ -1747,10 +1749,11 @@
       "status": {
         "available": "Available",
         "busy": "Busy",
-        "overloaded": "Overloaded"
+        "overloaded": "Overloaded",
+        "unknown": "No schedule"
       },
       "contextNote": "Non-billable hours cover meetings, support, management and internal work — read them with role and work type, never as a lone number or an employee ranking.",
-      "capacityNote": "Period capacity is a pro-rated estimate of the time budget, before leave and holidays.",
+      "capacityNote": "Period capacity is real: scheduled hours minus holidays and confirmed leave, plus make-up work. Missing schedules read incomplete, not zero.",
       "slicedNote": "Filtering by project/client: only this slice of hours is shown; capacity utilization is hidden because it is no longer the whole time budget.",
       "teamsOverlapNote": "A person in several teams counts in each team, so team rows never sum to the agency total — the agency figures above count distinct people.",
       "agencyLogged": "Agency logged hours",
@@ -1766,6 +1769,7 @@
       "byMonth": "Month",
       "drillEntries": "Source time entries",
       "drillCommitted": "Tasks behind commitment",
+      "drillCapacity": "Capacity records",
       "drillUnbilled": "Source unbilled entries",
       "ageDays": "{days} days old",
       "estimateSplit": "Estimate {estimate} · logged {logged}",
@@ -1792,7 +1796,9 @@
         "zeroCapacity": "{count} members have zero weekly capacity.",
         "missingEstimate": "{count} open tasks have no estimate, so committed hours read lower than reality.",
         "closedWork": "{duration} ({count} entries) logged on done tasks or closed projects — review logging discipline.",
-        "internalMissingSnapshot": "{duration} ({count} internal entries) missing a cost snapshot — internal operating cost is incomplete, not zero."
+        "internalMissingSnapshot": "{duration} ({count} internal entries) missing a cost snapshot — internal operating cost is incomplete, not zero.",
+        "missingSchedule": "{count} members have no work schedule, so their capacity is incomplete (not zero). Set schedules under Time → Schedule & leave.",
+        "pendingLeave": "{count} leave records ({duration}) are pending confirmation and not deducted from capacity yet."
       }
     },
     "approvals": {
@@ -2280,11 +2286,12 @@
       "entries": "Entries",
       "capacity": "Weekly capacity",
       "rates": "Member rates",
-      "backfill": "Backfill costs"
+      "backfill": "Backfill costs",
+      "leave": "Schedule & leave"
     },
     "capacity": {
       "title": "Weekly capacity",
-      "subtitle": "Capacity, logged hours and remaining estimate per member for the week.",
+      "subtitle": "Real capacity per member: scheduled hours minus holidays and confirmed leave, plus make-up work.",
       "weekRange": "Week {start} – {end}",
       "prevWeek": "Previous week",
       "thisWeek": "This week",
@@ -2293,18 +2300,24 @@
         "capacity": "Capacity",
         "logged": "Logged",
         "remaining": "Estimate left",
-        "utilization": "Utilization"
+        "utilization": "Utilization",
+        "scheduled": "Scheduled",
+        "holidayLeave": "Holiday / leave",
+        "makeup": "Make-up",
+        "realCapacity": "Real capacity"
       },
       "status": {
         "available": "Available",
         "busy": "Busy",
-        "overloaded": "Overloaded"
+        "overloaded": "Overloaded",
+        "unknown": "No schedule"
       },
       "committedOf": "{committed} of {capacity}",
       "stats": {
         "members": "Members",
         "logged": "Logged this week",
-        "overloaded": "Overloaded"
+        "overloaded": "Overloaded",
+        "pending": "Pending leave"
       },
       "empty": {
         "title": "No members yet",
@@ -2312,6 +2325,127 @@
       },
       "errors": {
         "loadFailed": "Could not load weekly capacity."
+      },
+      "breakdown": "{scheduled} scheduled − {deducted} holiday/leave + {makeup} make-up",
+      "pendingLeave": "{duration} leave pending confirmation (not deducted yet)",
+      "incomplete": "No work schedule — capacity is incomplete, not zero. Set the agency schedule or a member override under Schedule & leave.",
+      "manageLeave": "Schedule & leave"
+    },
+    "leave": {
+      "title": "Schedule & leave",
+      "subtitle": "Work schedules, holidays and leave drive real capacity. Only confirmed leave deducts; pending leave stays visible until Owner/Admin confirms.",
+      "example": "Example: 40h scheduled − 8h confirmed leave = 32h capacity; 30h committed is 93.8%.",
+      "priorityNote": "Priority per day: holiday first, then confirmed leave capped at the scheduled day, then make-up work adds on top. Capacity never goes negative.",
+      "actions": {
+        "addLeave": "Record leave",
+        "addHoliday": "Add holiday",
+        "edit": "Edit",
+        "confirm": "Confirm",
+        "reject": "Reject",
+        "cancel": "Cancel",
+        "reactivate": "Reactivate",
+        "save": "Save",
+        "close": "Close",
+        "exportCsv": "Export CSV",
+        "editAgencySchedule": "Edit agency schedule",
+        "removeAgencySchedule": "Remove agency schedule",
+        "editOverride": "Member schedule",
+        "removeOverride": "Use agency schedule",
+        "retry": "Retry"
+      },
+      "stats": {
+        "pending": "Pending confirmation",
+        "confirmedLeave": "Confirmed leave (listed)",
+        "holidays": "Active holidays",
+        "missingSchedule": "Members without schedule"
+      },
+      "schedule": {
+        "title": "Work schedules",
+        "agencyDefault": "Agency default schedule",
+        "agencyMissing": "No agency default schedule. Members without their own schedule have incomplete capacity (not zero).",
+        "perWeek": "{duration} / week",
+        "source": {
+          "member": "Member schedule",
+          "agency": "Agency schedule",
+          "missing": "No schedule"
+        },
+        "weekdays": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "dialogTitleAgency": "Agency default schedule",
+        "dialogTitleMember": "Schedule for {name}",
+        "hoursPerDay": "Hours per day",
+        "totalPerWeek": "Total {duration} per week",
+        "overrideNote": "A member schedule replaces the agency default entirely.",
+        "removeAgencyConfirm": "Remove the agency default schedule? Members without their own schedule will show incomplete capacity until a schedule is set again.",
+        "removeOverrideConfirm": "Remove the member schedule for {name}? The agency default will apply again.",
+        "empty": "No members to show."
+      },
+      "holidays": {
+        "title": "Holidays",
+        "name": "Name",
+        "dates": "Dates",
+        "perDay": "Per day",
+        "fullDay": "Full scheduled day",
+        "status": {
+          "active": "Active",
+          "cancelled": "Cancelled"
+        },
+        "empty": "No holidays yet. Add one to deduct it from everyone’s capacity.",
+        "dialogTitle": "Holiday",
+        "namePlaceholder": "e.g. Company day",
+        "minutesPlaceholder": "Blank = full scheduled day",
+        "cancelConfirm": "Cancel this holiday? It will stop deducting from capacity."
+      },
+      "records": {
+        "title": "Leave & make-up work",
+        "member": "Member",
+        "type": "Type",
+        "dates": "Dates",
+        "perDay": "Per day",
+        "fullDay": "Full scheduled day",
+        "statusLabel": "Status",
+        "types": {
+          "annual_leave": "Annual leave",
+          "unpaid_leave": "Unpaid leave",
+          "makeup_work": "Make-up work"
+        },
+        "status": {
+          "pending": "Pending",
+          "confirmed": "Confirmed",
+          "rejected": "Rejected",
+          "cancelled": "Cancelled",
+          "all": "All statuses"
+        },
+        "filterTypeAll": "All types",
+        "empty": "No leave records in this view. Record leave and it will wait for Owner/Admin confirmation before deducting capacity.",
+        "dialogTitle": "Leave / make-up record",
+        "startsOn": "Starts on",
+        "endsOn": "Ends on",
+        "hoursPerDay": "Hours per day",
+        "hoursPlaceholder": "Blank = full scheduled day",
+        "makeupHoursPlaceholder": "Required for make-up work",
+        "notes": "Notes",
+        "notesPlaceholder": "Optional note",
+        "confirmedBy": "Confirmed by {name}",
+        "pendingNote": "Pending records do not deduct capacity yet.",
+        "cancelConfirm": "Cancel this record? Confirmed leave will stop deducting from capacity.",
+        "rejectConfirm": "Reject this leave record?"
+      },
+      "errors": {
+        "loadFailed": "Could not load schedule and leave.",
+        "saveFailed": "Could not save. Please try again.",
+        "nameRequired": "Name is required.",
+        "dateRange": "End date must be on or after the start date.",
+        "hoursInvalid": "Hours per day must be between 0 and 24.",
+        "makeupHoursRequired": "Make-up work needs hours per day.",
+        "weekdayInvalid": "Each weekday must be between 0 and 24 hours."
       }
     },
     "rates": {
@@ -3316,24 +3450,46 @@
         ]
       },
       "capacity": {
-        "title": "Capacity",
-        "summary": "Committed hours against weekly capacity, busy and overload.",
+        "title": "Real capacity",
+        "summary": "Scheduled hours minus holidays and confirmed leave, plus make-up work.",
         "steps": [
           {
-            "title": "Weekly capacity per member",
-            "body": "Each member has a weekly capacity (40 hours by default). It is the yardstick for how full their week already is."
+            "title": "Schedule first",
+            "body": "Capacity starts from the work schedule: the agency default, or a member override. No schedule means incomplete capacity, never zero."
           },
           {
-            "title": "Committed hours",
-            "body": "Committed time is logged hours plus the remaining estimate of assigned tasks, so future work counts before it happens."
+            "title": "Leave deducts when confirmed",
+            "body": "Members record leave; Owner/Admin confirms. Example: 40h scheduled − 8h confirmed leave = 32h capacity, so 30h committed is 93.8%."
+          },
+          {
+            "title": "Holidays and make-up",
+            "body": "Holidays deduct for everyone and win over leave on the same day. Confirmed make-up work adds hours back, including on non-working days."
           },
           {
             "title": "Busy and overloaded",
-            "body": "At 80% of capacity a member reads busy; past 100% they are overloaded — the signal to rebalance before assigning more."
+            "body": "Committed time is logged hours plus remaining estimate. At 80% of real capacity a member reads busy; past 100% they are overloaded."
+          }
+        ]
+      },
+      "leaveSchedule": {
+        "title": "Schedule & leave",
+        "summary": "Record leave, confirm it, and maintain schedules and holidays.",
+        "steps": [
+          {
+            "title": "Record your leave",
+            "body": "Under Time → Schedule & leave, record annual leave, unpaid leave or make-up work. Blank hours means the full scheduled day; make-up work needs explicit hours."
           },
           {
-            "title": "Estimates drive accuracy",
-            "body": "Task estimates feed committed hours, so keeping estimates realistic keeps the capacity view honest."
+            "title": "Confirmation",
+            "body": "Your record stays pending and does not deduct capacity until Owner/Admin confirms it. You can edit or cancel it while pending."
+          },
+          {
+            "title": "Schedules",
+            "body": "Owner/Admin maintains the agency default schedule and member overrides. An override replaces the default entirely."
+          },
+          {
+            "title": "Holidays",
+            "body": "Owner/Admin adds agency holidays. A holiday overlapping leave deducts once, so capacity never goes negative."
           }
         ]
       },

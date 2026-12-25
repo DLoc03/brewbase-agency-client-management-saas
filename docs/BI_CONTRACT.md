@@ -152,21 +152,44 @@ Hours are exact minutes from `time_entries` started in the period
   cost, project profit unchanged. Agency operating costs (rent,
   software…) landed in Lat 3 (section 8); the operating-profit
   layer there is the full figure, this section stays hours-only.
-- **Period capacity** = `weekly_capacity_minutes` × period days
-  / 7, pro-rated by day — an estimate of the nominal time budget,
-  not minus leave/holidays (no leave calendar exists); current
-  weekly capacity applies to the whole period (no capacity
-  history). **Capacity utilization %** = logged / period capacity
-  × 100 (`null` on zero capacity). Project/client filters null
-  both out: a filtered slice is not the whole time budget.
+- **Period capacity (Lat 4 / BI-104, real capacity)** =
+  scheduled minutes − holiday minutes − confirmed leave minutes
+  + confirmed make-up minutes over the period. Scheduled minutes
+  come from the work schedule: member override when set,
+  otherwise the agency default (`work_schedules`, ISO weekday
+  minutes). Per day, holiday deducts first (overlapping holidays
+  count once, capped at the scheduled day), confirmed
+  annual/unpaid leave next (capped at what remains, so leave on
+  a holiday deducts nothing extra), make-up work adds on top
+  including non-working days; capacity never goes negative.
+  Pending/rejected/cancelled leave never deducts; pending
+  minutes/records are reported apart. No schedule at all (no
+  override and no agency default) is missing data: capacity
+  `null`, `capacity_complete: false`,
+  `incomplete_reasons: ["missing_schedule"]`, agency/team/trend
+  totals `null` instead of a partial sum — never zero. An
+  all-zero schedule is a real, complete zero. Current schedule
+  applies to the whole period (no schedule history). Example:
+  40h scheduled − 8h confirmed leave = 32h capacity.
+  **Capacity utilization %** = logged / period capacity × 100
+  (`null` on zero or incomplete capacity). Project/client
+  filters null capacity and its breakdown out: a filtered slice
+  is not the whole time budget. People/team/trend rows and CSV
+  carry `scheduled_minutes`, `holiday_minutes`,
+  `leave_minutes`, `makeup_minutes` and `capacity_complete`
+  beside the capacity figure.
 - **Committed week** (current Mon–Sun agency week, RC-2 formula):
   logged this week + remaining estimate on open tasks where the
   user is the accountable assignee, per task
-  `max(estimate − logged on task, 0)`. Collaborators never carry
-  estimate (DEC-043); their logged minutes count in their own
-  figures. Status: under 80% `available`, 80–100% `busy`, over
-  100% `overloaded`; zero capacity with commitment is overloaded
-  with `null` utilization.
+  `max(estimate − logged on task, 0)`, against the week's real
+  capacity (Lat 4). Collaborators never carry estimate
+  (DEC-043); their logged minutes count in their own figures.
+  Utilization is one decimal: 30h committed on 32h real capacity
+  is 93.8%, not 75% of the nominal 40h. Status: under 80%
+  `available`, 80–100% `busy`, over 100% `overloaded`; zero
+  capacity with commitment is overloaded with `null`
+  utilization; missing schedule is `unknown` with `null`
+  capacity/utilization.
 - Capacity utilization and billable ratio are different questions
   and are never merged into one score; people rows default to
   name order — no ranking, no per-person judgement colours.
@@ -184,13 +207,18 @@ Hours are exact minutes from `time_entries` started in the period
   returned separately over distinct people (`agency_totals`,
   `teams_overlap: true`).
 - **Trend** zero-filled week (Mon–Sun) or month buckets clipped
-  to the period, bucket capacity pro-rated over clipped days.
+  to the period, bucket capacity is the scoped people's real
+  capacity over the clipped days (Lat 4).
 - **Period** default: last three calendar months including the
   current one, ending today; previous period same day count.
 - **Data quality** (people response): missing-snapshot
   minutes/entries in period, active members without entries,
-  zero-capacity members, open tasks missing estimate, entries on
-  done tasks or completed/cancelled projects.
+  zero-capacity members (weekly scheduled minutes = 0), open
+  tasks missing estimate, entries on done tasks or
+  completed/cancelled projects; Lat 4 adds
+  `missing_schedule_members`, `pending_leave_records`,
+  `pending_leave_minutes`, `confirmed_leave_minutes` and
+  `holiday_minutes` for the period.
 
 Permissions: routes carry `workload.view` (Owner/Admin/PM/Team
 Member; Sales/Accountant blocked, Portal has no BI). Inside,
@@ -211,7 +239,10 @@ Endpoints (staff `/api/v1`, `{data}` envelope; filters
 - Drill-down (totals match summaries, no rate/money fields):
   `GET /bi/productivity/drill-down/time-entries?user_id&billable&unbilled&from&to&project_id&client_id&team_id`
   (unbilled without dates = all-time backlog),
-  `GET /bi/productivity/drill-down/committed-tasks?user_id`.
+  `GET /bi/productivity/drill-down/committed-tasks?user_id`,
+  `GET /bi/productivity/drill-down/capacity?from&to&user_id&team_id`
+  (Lat 4: holiday/leave/make-up source records with effective
+  minutes after the priority caps).
 - CSV (same query + scope, `locale=vi|en`, money columns only for
   the Owner): `people/export`, `teams/export`, `trend/export`,
   `unbilled/export` under `/bi/productivity/`.

@@ -41,7 +41,7 @@ bash scripts/web-prod.sh
 Nếu nghiệm thu một branch thay vì `main`, thay `main` ở lệnh `git checkout` bằng tên branch đó rồi vẫn chạy `git pull`. Khi không dùng script, thay lệnh script bằng `WEB_MODE=prod docker compose up -d --build web` rồi `docker compose logs -f web`.
 
 - `git log` phải hiện đúng commit merge mới nhất (đối chiếu với mã PR đã báo).
-- `migrate` hiện DONE cho các migration mới, hoặc "Nothing to migrate" nếu đã chạy — cả hai đều bình thường.
+- `migrate` hiện DONE cho các migration mới, hoặc "Nothing to migrate" nếu đã chạy — cả hai đều bình thường. Migration Lát 4 (BI-104) tự tạo lịch mặc định T2–T6 8 giờ cho agency hiện có và lịch riêng cho thành viên có sức chứa tuần khác 40 giờ, nên số sức chứa không đổi ngay sau migrate; không cần seed thêm.
 - Script báo sẵn sàng khi tem build khớp commit HEAD; mở `http://localhost:3100`, hard-refresh. Nếu chạy tay thay cho script, chờ log web hiện **Ready** rồi nhấn Ctrl+C thoát xem log.
 - `--build` là bắt buộc sau khi pull có thay đổi web: nó build lại image và nhúng bản `.next` mới vào trong image. Lần build đầu tiên sau khi Dockerfile đổi sang đa tầng sẽ lâu hơn (vài phút) vì phải build `.next` trong image; các lần sau Docker dùng cache theo layer nên nhanh hơn nhiều. **Không cần xoá `.next` nữa** — bản build prod không nằm trong thư mục dự án.
 

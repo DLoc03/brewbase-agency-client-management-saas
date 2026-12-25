@@ -2,7 +2,8 @@
 
 /**
  * FE-066 BI-2b — Productivity & Capacity tab (DEC-044, contract
- * section 6). Capacity utilization and billable ratio sit side by
+ * section 6; Lat 4 BI-104 real capacity). Capacity utilization
+ * and billable ratio sit side by
  * side as two different questions, never one score; people default
  * to name order with no ranking or judgement colours. Unbilled money
  * renders only when the backend sent it (Owner-only); Team Member
@@ -22,6 +23,7 @@ import {
   formatDeltaPercent,
   formatMinutes,
   formatPercent,
+  getProductivityDrillCapacity,
   getProductivityDrillEntries,
   getProductivityDrillTasks,
   getProductivityPeople,
@@ -34,6 +36,7 @@ import {
 } from "@/lib/bi/api";
 import type {
   CommittedWeek,
+  ProductivityDrillCapacityRow,
   ProductivityDrillEntry,
   ProductivityDrillTask,
   ProductivityPeople,
@@ -49,7 +52,8 @@ type T = ReturnType<typeof useTranslations>;
 type View = "people" | "teams" | "trend" | "unbilled";
 type Drill =
   | { kind: "entries"; title: string; params: ProductivityParams & { unbilled?: boolean } }
-  | { kind: "tasks"; title: string; userId: number };
+  | { kind: "tasks"; title: string; userId: number }
+  | { kind: "capacity"; title: string; params: ProductivityParams };
 
 function money(value: string | undefined, currency: string, locale: string) {
   return value === undefined ? "—" : (formatMoney(value, currency, locale) ?? "—");
@@ -142,7 +146,30 @@ const STATUS_CLASS: Record<CommittedWeek["status"], string> = {
   available: "bg-emerald-50 text-emerald-700",
   busy: "bg-amber-50 text-amber-700",
   overloaded: "bg-red-50 text-red-700",
+  unknown: "bg-red-50 text-red-700",
 };
+
+/** Lat 4 breakdown line: scheduled − holiday/leave + make-up. */
+function capacityBreakdown(
+  t: T,
+  figure: {
+    scheduled_minutes: number | null;
+    holiday_minutes: number | null;
+    leave_minutes: number | null;
+    makeup_minutes: number | null;
+    capacity_complete: boolean;
+  },
+): string | null {
+  if (!figure.capacity_complete) return t("productivity.metrics.capacityIncomplete");
+  if (figure.scheduled_minutes === null) return null;
+  return t("productivity.metrics.capacityBreakdown", {
+    scheduled: formatMinutes(figure.scheduled_minutes),
+    deducted: formatMinutes(
+      (figure.holiday_minutes ?? 0) + (figure.leave_minutes ?? 0),
+    ),
+    makeup: formatMinutes(figure.makeup_minutes ?? 0),
+  });
+}
 
 function CommittedChip({
   week,
@@ -256,6 +283,16 @@ export function ProductivityTab({
           kind: "tasks",
           title: `${t("productivity.drillCommitted")} · ${row.name}`,
           userId: row.user_id,
+        }),
+    },
+    {
+      label: t("productivity.drillCapacity"),
+      icon: "flag",
+      onClick: () =>
+        setDrill({
+          kind: "capacity",
+          title: `${t("productivity.drillCapacity")} · ${row.name}`,
+          params: { ...filters, user_id: row.user_id },
         }),
     },
     {
@@ -441,6 +478,22 @@ function PeopleView({
         count: dq.internal_missing_snapshot_entries,
       }),
     );
+  if (dq.missing_schedule_members > 0)
+    qualityNotes.push(
+      t("productivity.quality.missingSchedule", {
+        count: dq.missing_schedule_members,
+      }),
+    );
+  if (dq.pending_leave_records > 0)
+    qualityNotes.push(
+      t("productivity.quality.pendingLeave", {
+        count: dq.pending_leave_records,
+        duration:
+          dq.pending_leave_minutes === null
+            ? "—"
+            : formatMinutes(dq.pending_leave_minutes),
+      }),
+    );
   if (dq.entries_on_done_or_closed_minutes > 0)
     qualityNotes.push(
       t("productivity.quality.closedWork", {
@@ -476,10 +529,12 @@ function PeopleView({
           sub={
             <span className="text-xs text-muted-foreground">
               {totals.period_capacity_minutes !== null
-                ? t("productivity.metrics.capacityOf", {
+                ? `${t("productivity.metrics.capacityOf", {
                     capacity: formatMinutes(totals.period_capacity_minutes),
-                  })
-                : t("productivity.metrics.capacityHidden")}
+                  })} · ${capacityBreakdown(t, totals) ?? ""}`
+                : totals.capacity_complete
+                  ? t("productivity.metrics.capacityHidden")
+                  : t("productivity.metrics.capacityIncomplete")}
             </span>
           }
         />
@@ -584,12 +639,19 @@ function PeopleView({
                           })}
                         </span>
                       ) : null}
+                      {capacityBreakdown(t, row) ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {capacityBreakdown(t, row)}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <CommittedChip week={row.committed_week} locale={locale} t={t} />
                       <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
                         {formatMinutes(row.committed_week.committed_minutes)} /{" "}
-                        {formatMinutes(row.committed_week.weekly_capacity_minutes)}
+                        {row.committed_week.weekly_capacity_minutes === null
+                          ? "—"
+                          : formatMinutes(row.committed_week.weekly_capacity_minutes)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
@@ -653,7 +715,9 @@ function PeopleView({
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {t("productivity.metrics.committedWeek")}{" "}
                     {formatMinutes(row.committed_week.committed_minutes)} /{" "}
-                    {formatMinutes(row.committed_week.weekly_capacity_minutes)}
+                    {row.committed_week.weekly_capacity_minutes === null
+                      ? "—"
+                      : formatMinutes(row.committed_week.weekly_capacity_minutes)}
                   </span>
                 </div>
               </article>
@@ -760,6 +824,11 @@ function TeamsView({
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {pct(row.capacity_utilization_percent, locale)}
+                      {capacityBreakdown(t, row) ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {capacityBreakdown(t, row)}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatMinutes(row.unbilled_minutes)}
@@ -1082,6 +1151,9 @@ function ProductivityDrillDialog({
   const tt = useTranslations("Time");
   const [entries, setEntries] = useState<ProductivityDrillEntry[] | null>(null);
   const [tasks, setTasks] = useState<ProductivityDrillTask[] | null>(null);
+  const [capacityRows, setCapacityRows] = useState<
+    ProductivityDrillCapacityRow[] | null
+  >(null);
   const [total, setTotal] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1095,11 +1167,17 @@ function ProductivityDrillDialog({
             setEntries(res.rows);
             setTotal(res.total_minutes);
           }
-        } else {
+        } else if (drill.kind === "tasks") {
           const res = await getProductivityDrillTasks(drill.userId);
           if (!cancelled) {
             setTasks(res.rows);
             setTotal(res.total_remaining_estimate_minutes);
+          }
+        } else {
+          const res = await getProductivityDrillCapacity(drill.params);
+          if (!cancelled) {
+            setCapacityRows(res.rows);
+            setTotal(res.total_effective_minutes);
           }
         }
       } catch {
@@ -1120,7 +1198,8 @@ function ProductivityDrillDialog({
     value
       ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(value))
       : "—";
-  const rows = drill.kind === "entries" ? entries : tasks;
+  const rows =
+    drill.kind === "entries" ? entries : drill.kind === "tasks" ? tasks : capacityRows;
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
@@ -1194,7 +1273,35 @@ function ProductivityDrillDialog({
                         </p>
                       </li>
                     ))
-                  : tasks?.map((row) => (
+                  : drill.kind === "capacity"
+                    ? capacityRows?.map((row) => (
+                        <li
+                          key={`${row.kind}-${row.id}`}
+                          className="flex min-w-0 items-center justify-between gap-3 py-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">
+                              {row.kind === "holiday"
+                                ? (row.name ?? tt("leave.holidays.title"))
+                                : tt(`leave.records.types.${row.type}`)}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {row.member_name} · {row.starts_on}
+                              {row.ends_on !== row.starts_on
+                                ? ` – ${row.ends_on}`
+                                : ""}
+                              {" · "}
+                              {row.kind === "holiday"
+                                ? tt(`leave.holidays.status.${row.status}`)
+                                : tt(`leave.records.status.${row.status}`)}
+                            </p>
+                          </div>
+                          <p className="shrink-0 text-sm font-semibold tabular-nums">
+                            {formatMinutes(row.effective_minutes)}
+                          </p>
+                        </li>
+                      ))
+                    : tasks?.map((row) => (
                       <li
                         key={row.id}
                         className="flex min-w-0 items-center justify-between gap-3 py-3"

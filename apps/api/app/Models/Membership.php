@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Exceptions\ApiException;
 use App\Models\Concerns\BelongsToAgency;
+use App\Support\CapacityCalendar;
 use App\Support\Tenant;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,19 @@ class Membership extends Model
         // used by a generated column (see the migration).
         static::saving(function (Membership $membership) {
             $membership->client_key = $membership->client_id ?? 0;
+        });
+
+        // Lat 4 (BI-104): the work schedule is the source of truth
+        // for capacity. Editing the legacy weekly total directly
+        // (rates screen, seeds) rewrites the member override as a
+        // Mon-Fri spread of that total; schedule saves mirror the
+        // total back under the syncing guard, never in a loop.
+        static::saved(function (Membership $membership) {
+            if ($membership->kind === self::KIND_STAFF
+                && $membership->wasChanged('weekly_capacity_minutes')
+                && ! CapacityCalendar::$syncing) {
+                CapacityCalendar::syncOverrideFromWeekly($membership);
+            }
         });
     }
 

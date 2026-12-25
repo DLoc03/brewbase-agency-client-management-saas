@@ -216,9 +216,11 @@ export default function MemberRatesPage() {
                     width: "w-[16%]",
                     cellClassName: "tabular-nums",
                     render: (r) =>
-                      t("rates.capacityPerWeek", {
-                        duration: formatMinutes(r.weekly_capacity_minutes),
-                      }),
+                      r.weekly_capacity_minutes === null
+                        ? "—"
+                        : t("rates.capacityPerWeek", {
+                            duration: formatMinutes(r.weekly_capacity_minutes),
+                          }),
                   },
                   {
                     key: "actions",
@@ -259,7 +261,9 @@ export default function MemberRatesPage() {
                         {t("rates.fields.capacity")}
                       </dt>
                       <dd className="text-sm font-semibold tabular-nums">
-                        {formatMinutes(r.weekly_capacity_minutes)}
+                        {r.weekly_capacity_minutes === null
+                          ? "—"
+                          : formatMinutes(r.weekly_capacity_minutes)}
                       </dd>
                     </div>
                   </dl>

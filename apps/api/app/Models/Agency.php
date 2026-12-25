@@ -33,6 +33,20 @@ class Agency extends Model
         return ['is_locked' => 'boolean', 'locked_at' => 'datetime'];
     }
 
+    protected static function booted(): void
+    {
+        // Lat 4 (BI-104): a new agency starts with the Mon-Fri 8h
+        // default work schedule (the old 40-hour week); Owner/Admin
+        // can change or remove it, and members can override it.
+        static::created(function (Agency $agency) {
+            WorkSchedule::create([
+                'agency_id' => $agency->id,
+                'membership_id' => null,
+                'weekday_minutes' => WorkSchedule::DEFAULT_WEEK,
+            ]);
+        });
+    }
+
     /** DEC-018: people belong to agencies through memberships. */
     public function memberships(): HasMany
     {

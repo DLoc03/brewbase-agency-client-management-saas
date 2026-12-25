@@ -80,7 +80,9 @@ export interface MemberRate {
   roles: string[];
   cost_rate: number | null;
   billable_rate: number | null;
-  weekly_capacity_minutes: number;
+  /** Lat 4: effective schedule total; null = no schedule. */
+  weekly_capacity_minutes: number | null;
+  schedule_source?: "member" | "agency" | "missing";
 }
 
 export interface MemberRatesResponse {
@@ -94,7 +96,7 @@ export interface MemberRatePayload {
   weekly_capacity_minutes?: number;
 }
 
-export type CapacityStatus = "available" | "busy" | "overloaded";
+export type CapacityStatus = "available" | "busy" | "overloaded" | "unknown";
 
 export interface CapacityRow {
   membership_id: number;
@@ -102,12 +104,27 @@ export interface CapacityRow {
   name: string;
   email: string;
   roles: string[];
-  weekly_capacity_minutes: number;
+  /** Lat 4 real capacity of the week; null = missing schedule. */
+  weekly_capacity_minutes: number | null;
   logged_minutes: number;
   remaining_estimate_minutes: number;
   committed_minutes: number;
   utilization_percent: number | null;
   status: CapacityStatus;
+  schedule_source: "member" | "agency" | "missing";
+  weekly_scheduled_minutes: number | null;
+  scheduled_minutes: number | null;
+  holiday_minutes: number | null;
+  leave_minutes: number | null;
+  annual_leave_minutes: number | null;
+  unpaid_leave_minutes: number | null;
+  makeup_minutes: number | null;
+  capacity_minutes: number | null;
+  capacity_complete: boolean;
+  incomplete_reasons: string[];
+  pending_leave_minutes: number | null;
+  pending_leave_records: number;
+  has_pending_leave: boolean;
 }
 
 export interface CapacityResponse {

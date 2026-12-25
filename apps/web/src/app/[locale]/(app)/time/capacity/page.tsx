@@ -19,9 +19,11 @@ import {
 import type { CapacityResponse, CapacityRow, CapacityStatus } from "@/lib/time/types";
 
 /**
- * Weekly capacity (FE-048, DEC-041 RC-2): per member, capacity vs
- * logged vs remaining estimate with utilization bar and status chip.
- * Scope (own row vs whole team) comes from the API, never inferred.
+ * Weekly capacity (FE-048, DEC-041 RC-2; Lat 4 BI-104 real
+ * capacity): scheduled hours minus holidays and confirmed leave
+ * plus make-up work, against logged + remaining estimate.
+ * Missing schedule reads incomplete (unknown), never zero.
+ * Scope (own row vs whole team) comes from the API.
  */
 export default function CapacityPage() {
   const { session, isLoading } = useAuth();
@@ -141,7 +143,7 @@ export default function CapacityPage() {
 
   const statusChip = (status: CapacityStatus) => {
     const cls =
-      status === "overloaded"
+      status === "overloaded" || status === "unknown"
         ? "bg-red-50 text-red-700"
         : status === "busy"
           ? "bg-amber-50 text-amber-700"
@@ -182,11 +184,31 @@ export default function CapacityPage() {
           </span>
         </span>
         <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-          {t("capacity.committedOf", {
-            committed: formatMinutes(r.committed_minutes),
-            capacity: formatMinutes(r.weekly_capacity_minutes),
-          })}
+          {r.weekly_capacity_minutes === null
+            ? t("capacity.incomplete")
+            : t("capacity.committedOf", {
+                committed: formatMinutes(r.committed_minutes),
+                capacity: formatMinutes(r.weekly_capacity_minutes),
+              })}
         </span>
+        {r.scheduled_minutes !== null ? (
+          <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
+            {t("capacity.breakdown", {
+              scheduled: formatMinutes(r.scheduled_minutes),
+              deducted: formatMinutes(
+                (r.holiday_minutes ?? 0) + (r.leave_minutes ?? 0),
+              ),
+              makeup: formatMinutes(r.makeup_minutes ?? 0),
+            })}
+          </span>
+        ) : null}
+        {r.has_pending_leave && r.pending_leave_minutes !== null ? (
+          <span className="mt-0.5 block text-xs font-medium text-amber-700 tabular-nums">
+            {t("capacity.pendingLeave", {
+              duration: formatMinutes(r.pending_leave_minutes),
+            })}
+          </span>
+        ) : null}
       </span>
     );
   };
@@ -225,7 +247,7 @@ export default function CapacityPage() {
       )}
 
       {hasLoaded && rows.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {(
             [
               ["users", t("capacity.stats.members"), String(rows.length)],
@@ -238,6 +260,13 @@ export default function CapacityPage() {
                 "alert-triangle",
                 t("capacity.stats.overloaded"),
                 String(overloadedCount),
+              ],
+              [
+                "clock",
+                t("capacity.stats.pending"),
+                String(
+                  rows.reduce((sum, r) => sum + r.pending_leave_records, 0),
+                ),
               ],
             ] as const
           ).map(([icon, label, value]) => (
@@ -307,10 +336,13 @@ export default function CapacityPage() {
                   },
                   {
                     key: "capacity",
-                    header: t("capacity.fields.capacity"),
+                    header: t("capacity.fields.realCapacity"),
                     width: "w-[12%]",
                     cellClassName: "tabular-nums",
-                    render: (r) => formatMinutes(r.weekly_capacity_minutes),
+                    render: (r) =>
+                      r.weekly_capacity_minutes === null
+                        ? "—"
+                        : formatMinutes(r.weekly_capacity_minutes),
                   },
                   {
                     key: "logged",
@@ -357,7 +389,15 @@ export default function CapacityPage() {
                   <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
                     {(
                       [
-                        [t("capacity.fields.capacity"), r.weekly_capacity_minutes],
+                        [t("capacity.fields.scheduled"), r.scheduled_minutes],
+                        [
+                          t("capacity.fields.holidayLeave"),
+                          r.holiday_minutes === null && r.leave_minutes === null
+                            ? null
+                            : (r.holiday_minutes ?? 0) + (r.leave_minutes ?? 0),
+                        ],
+                        [t("capacity.fields.makeup"), r.makeup_minutes],
+                        [t("capacity.fields.realCapacity"), r.weekly_capacity_minutes],
                         [t("capacity.fields.logged"), r.logged_minutes],
                         [t("capacity.fields.remaining"), r.remaining_estimate_minutes],
                       ] as const
@@ -365,7 +405,7 @@ export default function CapacityPage() {
                       <div key={label} className="min-w-0 rounded-lg bg-muted/40 px-2 py-2">
                         <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>
                         <dd className="text-sm font-semibold tabular-nums">
-                          {formatMinutes(minutes)}
+                          {minutes === null ? "—" : formatMinutes(minutes)}
                         </dd>
                       </div>
                     ))}

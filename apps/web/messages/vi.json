@@ -1737,6 +1737,8 @@
         "internalMissing": "{duration} thiếu snapshot",
         "capacityOf": "trên quỹ {capacity}",
         "capacityHidden": "lọc theo dự án/khách nên không hiện mức dùng",
+        "capacityBreakdown": "Lịch {scheduled} − lễ/nghỉ {deducted} + làm bù {makeup}",
+        "capacityIncomplete": "Chưa đầy đủ — thiếu lịch",
         "unbilledValue": "Giá trị ước tính {value}"
       },
       "columns": {
@@ -1747,10 +1749,11 @@
       "status": {
         "available": "Còn trống",
         "busy": "Bận",
-        "overloaded": "Quá tải"
+        "overloaded": "Quá tải",
+        "unknown": "Thiếu lịch"
       },
       "contextNote": "Giờ không tính phí gồm họp, hỗ trợ, quản lý và việc nội bộ — đọc cùng vai trò và loại công việc, không đọc riêng một con số và không xếp hạng nhân viên.",
-      "capacityNote": "Sức chứa kỳ là quỹ giờ ước tính theo ngày, chưa trừ nghỉ phép/lễ.",
+      "capacityNote": "Sức chứa kỳ là sức chứa thật: giờ lịch trừ ngày lễ và nghỉ đã xác nhận, cộng làm bù. Thiếu lịch đọc là chưa đầy đủ, không phải bằng 0.",
       "slicedNote": "Đang lọc theo dự án/khách hàng: chỉ hiện giờ của lát cắt này, mức dùng sức chứa được ẩn vì không còn là toàn quỹ giờ.",
       "teamsOverlapNote": "Một người thuộc nhiều nhóm thì giờ tính vào từng nhóm, nên tổng các nhóm không cộng thành tổng agency — số agency ở trên tính theo người phân biệt.",
       "agencyLogged": "Giờ đã ghi toàn agency",
@@ -1766,6 +1769,7 @@
       "byMonth": "Tháng",
       "drillEntries": "Giờ công nguồn",
       "drillCommitted": "Task cấu thành cam kết",
+      "drillCapacity": "Bản ghi sức chứa",
       "drillUnbilled": "Giờ chưa xuất nguồn",
       "ageDays": "tuổi {days} ngày",
       "estimateSplit": "Ước lượng {estimate} · đã ghi {logged}",
@@ -1792,7 +1796,9 @@
         "zeroCapacity": "{count} thành viên sức chứa tuần bằng 0.",
         "missingEstimate": "{count} task đang mở thiếu ước lượng giờ nên giờ cam kết đang bị tính thấp hơn thật.",
         "closedWork": "{duration} ({count} bản ghi) ghi vào task đã hoàn thành hoặc dự án đã đóng — rà soát kỷ luật ghi giờ.",
-        "internalMissingSnapshot": "{duration} ({count} bản ghi nội bộ) thiếu snapshot chi phí — chi phí vận hành nội bộ chưa đầy đủ, không phải bằng 0."
+        "internalMissingSnapshot": "{duration} ({count} bản ghi nội bộ) thiếu snapshot chi phí — chi phí vận hành nội bộ chưa đầy đủ, không phải bằng 0.",
+        "missingSchedule": "{count} thành viên chưa có lịch làm việc nên sức chứa chưa đầy đủ (không phải bằng 0). Đặt lịch tại Giờ công → Lịch & nghỉ.",
+        "pendingLeave": "{count} bản ghi nghỉ ({duration}) đang chờ xác nhận và chưa bị trừ khỏi sức chứa."
       }
     },
     "approvals": {
@@ -2280,11 +2286,12 @@
       "entries": "Bản ghi giờ",
       "capacity": "Sức chứa tuần",
       "rates": "Đơn giá thành viên",
-      "backfill": "Bổ sung chi phí giờ"
+      "backfill": "Bổ sung chi phí giờ",
+      "leave": "Lịch & nghỉ"
     },
     "capacity": {
       "title": "Sức chứa tuần",
-      "subtitle": "Sức chứa, giờ đã ghi và estimate còn lại theo thành viên trong tuần.",
+      "subtitle": "Sức chứa thật theo thành viên: giờ lịch trừ ngày lễ và nghỉ đã xác nhận, cộng làm bù.",
       "weekRange": "Tuần {start} – {end}",
       "prevWeek": "Tuần trước",
       "thisWeek": "Tuần này",
@@ -2293,18 +2300,24 @@
         "capacity": "Sức chứa",
         "logged": "Đã ghi",
         "remaining": "Estimate còn lại",
-        "utilization": "Mức sử dụng"
+        "utilization": "Mức sử dụng",
+        "scheduled": "Giờ lịch",
+        "holidayLeave": "Lễ / nghỉ",
+        "makeup": "Làm bù",
+        "realCapacity": "Sức chứa thật"
       },
       "status": {
         "available": "Rảnh",
         "busy": "Bận",
-        "overloaded": "Quá tải"
+        "overloaded": "Quá tải",
+        "unknown": "Thiếu lịch"
       },
       "committedOf": "{committed} / {capacity}",
       "stats": {
         "members": "Thành viên",
         "logged": "Đã ghi trong tuần",
-        "overloaded": "Quá tải"
+        "overloaded": "Quá tải",
+        "pending": "Nghỉ chờ xác nhận"
       },
       "empty": {
         "title": "Chưa có thành viên",
@@ -2312,6 +2325,127 @@
       },
       "errors": {
         "loadFailed": "Không tải được sức chứa tuần."
+      },
+      "breakdown": "Lịch {scheduled} − lễ/nghỉ {deducted} + làm bù {makeup}",
+      "pendingLeave": "Nghỉ {duration} chờ xác nhận (chưa trừ)",
+      "incomplete": "Chưa có lịch làm việc — sức chứa chưa đầy đủ, không phải bằng 0. Đặt lịch agency hoặc lịch riêng tại Lịch & nghỉ.",
+      "manageLeave": "Lịch & nghỉ"
+    },
+    "leave": {
+      "title": "Lịch & nghỉ",
+      "subtitle": "Lịch làm việc, ngày lễ và nghỉ quyết định sức chứa thật. Chỉ nghỉ đã xác nhận mới bị trừ; nghỉ chờ xác nhận vẫn hiển thị tới khi Owner/Admin xác nhận.",
+      "example": "Ví dụ: lịch 40 giờ − nghỉ đã xác nhận 8 giờ = sức chứa 32 giờ; cam kết 30 giờ là 93,8%.",
+      "priorityNote": "Ưu tiên mỗi ngày: ngày lễ trước, rồi nghỉ đã xác nhận tối đa bằng ngày lịch, rồi làm bù cộng thêm. Sức chứa không bao giờ âm.",
+      "actions": {
+        "addLeave": "Ghi nghỉ",
+        "addHoliday": "Thêm ngày lễ",
+        "edit": "Sửa",
+        "confirm": "Xác nhận",
+        "reject": "Từ chối",
+        "cancel": "Huỷ",
+        "reactivate": "Kích hoạt lại",
+        "save": "Lưu",
+        "close": "Đóng",
+        "exportCsv": "Xuất CSV",
+        "editAgencySchedule": "Sửa lịch agency",
+        "removeAgencySchedule": "Xoá lịch agency",
+        "editOverride": "Lịch riêng",
+        "removeOverride": "Dùng lịch agency",
+        "retry": "Thử lại"
+      },
+      "stats": {
+        "pending": "Chờ xác nhận",
+        "confirmedLeave": "Nghỉ đã xác nhận (danh sách)",
+        "holidays": "Ngày lễ đang hiệu lực",
+        "missingSchedule": "Thành viên thiếu lịch"
+      },
+      "schedule": {
+        "title": "Lịch làm việc",
+        "agencyDefault": "Lịch mặc định agency",
+        "agencyMissing": "Chưa có lịch mặc định agency. Thành viên không có lịch riêng sẽ có sức chứa chưa đầy đủ (không phải bằng 0).",
+        "perWeek": "{duration} / tuần",
+        "source": {
+          "member": "Lịch riêng",
+          "agency": "Lịch agency",
+          "missing": "Thiếu lịch"
+        },
+        "weekdays": {
+          "1": "T2",
+          "2": "T3",
+          "3": "T4",
+          "4": "T5",
+          "5": "T6",
+          "6": "T7",
+          "7": "CN"
+        },
+        "dialogTitleAgency": "Lịch mặc định agency",
+        "dialogTitleMember": "Lịch của {name}",
+        "hoursPerDay": "Giờ mỗi ngày",
+        "totalPerWeek": "Tổng {duration} mỗi tuần",
+        "overrideNote": "Lịch riêng thay thế hoàn toàn lịch mặc định agency.",
+        "removeAgencyConfirm": "Xoá lịch mặc định agency? Thành viên không có lịch riêng sẽ hiển thị sức chứa chưa đầy đủ tới khi đặt lại lịch.",
+        "removeOverrideConfirm": "Xoá lịch riêng của {name}? Lịch mặc định agency sẽ áp dụng lại.",
+        "empty": "Chưa có thành viên để hiển thị."
+      },
+      "holidays": {
+        "title": "Ngày lễ",
+        "name": "Tên",
+        "dates": "Ngày",
+        "perDay": "Mỗi ngày",
+        "fullDay": "Cả ngày lịch",
+        "status": {
+          "active": "Đang hiệu lực",
+          "cancelled": "Đã huỷ"
+        },
+        "empty": "Chưa có ngày lễ. Thêm ngày lễ để trừ khỏi sức chứa của mọi người.",
+        "dialogTitle": "Ngày lễ",
+        "namePlaceholder": "vd. Ngày nghỉ công ty",
+        "minutesPlaceholder": "Để trống = cả ngày lịch",
+        "cancelConfirm": "Huỷ ngày lễ này? Ngày lễ sẽ ngừng trừ khỏi sức chứa."
+      },
+      "records": {
+        "title": "Nghỉ & làm bù",
+        "member": "Thành viên",
+        "type": "Loại",
+        "dates": "Ngày",
+        "perDay": "Mỗi ngày",
+        "fullDay": "Cả ngày lịch",
+        "statusLabel": "Trạng thái",
+        "types": {
+          "annual_leave": "Nghỉ phép",
+          "unpaid_leave": "Nghỉ không lương",
+          "makeup_work": "Làm bù"
+        },
+        "status": {
+          "pending": "Chờ xác nhận",
+          "confirmed": "Đã xác nhận",
+          "rejected": "Bị từ chối",
+          "cancelled": "Đã huỷ",
+          "all": "Mọi trạng thái"
+        },
+        "filterTypeAll": "Mọi loại",
+        "empty": "Chưa có bản ghi nghỉ trong phạm vi này. Ghi nghỉ xong sẽ chờ Owner/Admin xác nhận rồi mới trừ sức chứa.",
+        "dialogTitle": "Bản ghi nghỉ / làm bù",
+        "startsOn": "Từ ngày",
+        "endsOn": "Đến ngày",
+        "hoursPerDay": "Giờ mỗi ngày",
+        "hoursPlaceholder": "Để trống = cả ngày lịch",
+        "makeupHoursPlaceholder": "Bắt buộc với làm bù",
+        "notes": "Ghi chú",
+        "notesPlaceholder": "Ghi chú tuỳ chọn",
+        "confirmedBy": "Đã xác nhận bởi {name}",
+        "pendingNote": "Bản ghi chờ xác nhận chưa trừ sức chứa.",
+        "cancelConfirm": "Huỷ bản ghi này? Nghỉ đã xác nhận sẽ ngừng trừ khỏi sức chứa.",
+        "rejectConfirm": "Từ chối bản ghi nghỉ này?"
+      },
+      "errors": {
+        "loadFailed": "Không tải được lịch và nghỉ.",
+        "saveFailed": "Không lưu được. Vui lòng thử lại.",
+        "nameRequired": "Cần nhập tên.",
+        "dateRange": "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
+        "hoursInvalid": "Giờ mỗi ngày phải từ 0 đến 24.",
+        "makeupHoursRequired": "Làm bù cần nhập giờ mỗi ngày.",
+        "weekdayInvalid": "Mỗi ngày trong tuần phải từ 0 đến 24 giờ."
       }
     },
     "rates": {
@@ -3316,24 +3450,46 @@
         ]
       },
       "capacity": {
-        "title": "Sức chứa",
-        "summary": "Giờ cam kết so với sức chứa tuần, ngưỡng bận và quá tải.",
+        "title": "Sức chứa thật",
+        "summary": "Giờ lịch trừ ngày lễ và nghỉ đã xác nhận, cộng làm bù.",
         "steps": [
           {
-            "title": "Sức chứa tuần của mỗi thành viên",
-            "body": "Mỗi thành viên có sức chứa tuần (mặc định 40 giờ). Đó là thước đo tuần của họ đã đầy tới đâu."
+            "title": "Lịch trước tiên",
+            "body": "Sức chứa bắt đầu từ lịch làm việc: lịch mặc định agency hoặc lịch riêng của thành viên. Thiếu lịch nghĩa là sức chứa chưa đầy đủ, không bao giờ bằng 0."
           },
           {
-            "title": "Giờ đã cam kết",
-            "body": "Giờ cam kết là giờ đã ghi cộng phần ước lượng còn lại của task được giao, nên việc tương lai được tính trước khi xảy ra."
+            "title": "Nghỉ trừ khi đã xác nhận",
+            "body": "Thành viên ghi nghỉ; Owner/Admin xác nhận. Ví dụ: lịch 40 giờ − nghỉ đã xác nhận 8 giờ = sức chứa 32 giờ, nên cam kết 30 giờ là 93,8%."
+          },
+          {
+            "title": "Ngày lễ và làm bù",
+            "body": "Ngày lễ trừ cho mọi người và thắng nghỉ trùng ngày. Làm bù đã xác nhận cộng giờ lại, kể cả ngày không làm việc."
           },
           {
             "title": "Bận và quá tải",
-            "body": "Đạt 80% sức chứa là bận; vượt 100% là quá tải — tín hiệu để cân bằng lại trước khi giao thêm việc."
+            "body": "Cam kết gồm giờ đã ghi cộng estimate còn lại. Từ 80% sức chứa thật là bận; quá 100% là quá tải."
+          }
+        ]
+      },
+      "leaveSchedule": {
+        "title": "Lịch & nghỉ",
+        "summary": "Ghi nghỉ, xác nhận nghỉ, quản lý lịch và ngày lễ.",
+        "steps": [
+          {
+            "title": "Ghi nghỉ của bạn",
+            "body": "Tại Giờ công → Lịch & nghỉ, ghi nghỉ phép, nghỉ không lương hoặc làm bù. Để trống giờ nghĩa là cả ngày lịch; làm bù cần nhập giờ cụ thể."
           },
           {
-            "title": "Ước lượng quyết định độ đúng",
-            "body": "Ước lượng task nuôi giờ cam kết, nên giữ ước lượng thực tế giúp bức tranh sức chứa trung thực."
+            "title": "Xác nhận",
+            "body": "Bản ghi ở trạng thái chờ và chưa trừ sức chứa tới khi Owner/Admin xác nhận. Bạn sửa hoặc huỷ được khi đang chờ."
+          },
+          {
+            "title": "Lịch làm việc",
+            "body": "Owner/Admin quản lý lịch mặc định agency và lịch riêng thành viên. Lịch riêng thay thế hoàn toàn lịch mặc định."
+          },
+          {
+            "title": "Ngày lễ",
+            "body": "Owner/Admin thêm ngày lễ agency. Ngày lễ trùng nghỉ chỉ trừ một lần nên sức chứa không âm."
           }
         ]
       },

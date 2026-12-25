@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\LeadActivityController;
 use App\Http\Controllers\Api\LeadContactController;
 use App\Http\Controllers\Api\LeadController;
 use App\Http\Controllers\Api\LeadNoteController;
+use App\Http\Controllers\Api\LeaveController;
 use App\Http\Controllers\Api\MemberRateController;
 use App\Http\Controllers\Api\MilestoneController;
 use App\Http\Controllers\Api\NotificationController;
@@ -64,6 +65,7 @@ use App\Http\Controllers\Api\TimeEntryController;
 use App\Http\Controllers\Api\TimeToBillingController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\WorkloadController;
+use App\Http\Controllers\Api\WorkScheduleController;
 use App\Http\Controllers\Api\WorkspaceSettingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -372,6 +374,29 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     Route::patch('/time/rates/{membership}', [MemberRateController::class, 'update'])->middleware('permission:time.rates.manage');
     Route::get('/time/capacity', [CapacityController::class, 'index'])->middleware('permission:workload.view');
 
+    // Lat 4 (BI-104, DEC-045): real capacity — work schedules,
+    // holidays, leave/make-up records. Recording own leave rides
+    // time.view (every staff role); confirming, editing others,
+    // holidays and schedules need leave.manage (Owner/Admin).
+    // Scope (own vs whole team) is decided in the controllers.
+    Route::get('/leave-records', [LeaveController::class, 'index'])->middleware('permission:time.view');
+    Route::get('/leave-records/export', [LeaveController::class, 'export'])->middleware('permission:time.view');
+    Route::post('/leave-records', [LeaveController::class, 'store'])->middleware('permission:time.view');
+    Route::patch('/leave-records/{leaveRecord}', [LeaveController::class, 'update'])->middleware('permission:time.view');
+    Route::post('/leave-records/{leaveRecord}/confirm', [LeaveController::class, 'confirm'])->middleware('permission:leave.manage');
+    Route::post('/leave-records/{leaveRecord}/reject', [LeaveController::class, 'reject'])->middleware('permission:leave.manage');
+    Route::post('/leave-records/{leaveRecord}/cancel', [LeaveController::class, 'cancel'])->middleware('permission:time.view');
+    Route::get('/holidays', [LeaveController::class, 'holidays'])->middleware('permission:time.view');
+    Route::post('/holidays', [LeaveController::class, 'storeHoliday'])->middleware('permission:leave.manage');
+    Route::patch('/holidays/{holiday}', [LeaveController::class, 'updateHoliday'])->middleware('permission:leave.manage');
+    Route::post('/holidays/{holiday}/cancel', [LeaveController::class, 'cancelHoliday'])->middleware('permission:leave.manage');
+    Route::post('/holidays/{holiday}/reactivate', [LeaveController::class, 'reactivateHoliday'])->middleware('permission:leave.manage');
+    Route::get('/work-schedules', [WorkScheduleController::class, 'index'])->middleware('permission:time.view');
+    Route::put('/work-schedules/agency', [WorkScheduleController::class, 'updateAgency'])->middleware('permission:leave.manage');
+    Route::delete('/work-schedules/agency', [WorkScheduleController::class, 'destroyAgency'])->middleware('permission:leave.manage');
+    Route::put('/work-schedules/members/{membership}', [WorkScheduleController::class, 'updateMember'])->middleware('permission:leave.manage');
+    Route::delete('/work-schedules/members/{membership}', [WorkScheduleController::class, 'destroyMember'])->middleware('permission:leave.manage');
+
     // RC-5a (BE-032): backfill missing cost snapshots — Owner-only
     // via time.backfill, held by no non-Owner role this round.
     Route::get('/time/backfill/missing', [TimeCostBackfillController::class, 'missing'])->middleware('permission:time.backfill');
@@ -506,6 +531,9 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     Route::get('/bi/productivity/unbilled/export', [BiProductivityController::class, 'unbilledExport'])->middleware('permission:workload.view');
     Route::get('/bi/productivity/drill-down/time-entries', [BiProductivityController::class, 'drillTimeEntries'])->middleware('permission:workload.view');
     Route::get('/bi/productivity/drill-down/committed-tasks', [BiProductivityController::class, 'drillCommittedTasks'])->middleware('permission:workload.view');
+    // Lat 4 (BI-104): holiday/leave/make-up records behind a
+    // member's real capacity, same scope as the people table.
+    Route::get('/bi/productivity/drill-down/capacity', [BiProductivityController::class, 'drillCapacity'])->middleware('permission:workload.view');
 
     // BI-3 Approval Operations (BE-042, DEC-044; BI_CONTRACT
     // section 7). No single route permission expresses the gate:

@@ -7,6 +7,7 @@ use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Support\BiProductivity;
 use App\Support\BiReport;
+use App\Support\CapacityCalendar;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -50,7 +51,7 @@ class BiProductivityController extends Controller
                 'logged_minutes' => BiReport::delta($totals['logged_minutes'], $prevTotals['logged_minutes']),
                 'billable_minutes' => BiReport::delta($totals['billable_minutes'], $prevTotals['billable_minutes']),
             ],
-            'data_quality' => BiProductivity::dataQuality($memberships, $entries),
+            'data_quality' => BiProductivity::dataQuality($memberships, $entries, $period),
         ]]);
     }
 
@@ -237,6 +238,54 @@ class BiProductivityController extends Controller
         ]]);
     }
 
+    /**
+     * Drill-down (Lat 4, BI-104): holiday / leave / make-up source
+     * records behind a member's real capacity in the period, with
+     * effective minutes after the priority caps. Totals reconcile
+     * with the people row; pending leave is listed at effective 0.
+     * Same scope as the people table; no money anywhere.
+     */
+    public function drillCapacity(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'user_id' => ['nullable', 'integer'],
+            'team_id' => ['nullable', 'integer'],
+        ]);
+        $period = BiProductivity::period($data['from'] ?? null, $data['to'] ?? null);
+        $memberships = BiProductivity::memberships($request->user(), $data);
+        $figures = CapacityCalendar::figuresForMany(
+            $memberships, $period['from'], $period['to']
+        );
+
+        $rows = [];
+        foreach ($memberships as $membership) {
+            foreach (CapacityCalendar::drillRows(
+                $membership, $period['from'], $period['to']
+            ) as $row) {
+                $rows[] = array_merge($row, [
+                    'membership_id' => $membership->id,
+                    'user_id' => $membership->user_id,
+                    'member_name' => $membership->user->name,
+                ]);
+            }
+        }
+
+        return response()->json(['data' => [
+            'from' => $period['from']->toDateString(),
+            'to' => $period['to']->toDateString(),
+            'rows' => $rows,
+            'members' => $memberships->map(fn ($m) => array_merge([
+                'membership_id' => $m->id,
+                'user_id' => $m->user_id,
+                'member_name' => $m->user->name,
+            ], $figures[$m->id]))->values()->all(),
+            'total_effective_minutes' => (int) collect($rows)
+                ->sum('effective_minutes'),
+        ]]);
+    }
+
     public function peopleExport(Request $request): StreamedResponse
     {
         $data = $this->validateFilters($request);
@@ -247,11 +296,15 @@ class BiProductivityController extends Controller
         $headers = $vi
             ? ['Thành viên', 'Giờ đã ghi (phút)', 'Giờ dự án tính phí (phút)',
                 'Giờ dự án không tính phí (phút)', 'Giờ nội bộ (phút)',
-                'Tỉ lệ giờ tính phí %', 'Sức chứa kỳ (phút)', 'Mức dùng sức chứa %',
+                'Tỉ lệ giờ tính phí %', 'Lịch kỳ (phút)', 'Ngày lễ (phút)',
+                'Nghỉ đã xác nhận (phút)', 'Làm bù (phút)',
+                'Sức chứa kỳ (phút)', 'Sức chứa đầy đủ', 'Mức dùng sức chứa %',
                 'Giờ cam kết tuần (phút)', 'Giờ chưa xuất (phút)']
             : ['Member', 'Logged minutes', 'Project billable minutes',
                 'Project non-billable minutes', 'Internal minutes',
-                'Billable ratio %', 'Period capacity minutes', 'Capacity utilization %',
+                'Billable ratio %', 'Scheduled minutes', 'Holiday minutes',
+                'Confirmed leave minutes', 'Make-up minutes',
+                'Period capacity minutes', 'Capacity complete', 'Capacity utilization %',
                 'Committed week minutes', 'Unbilled minutes'];
         if ($money) {
             $headers[] = $vi ? 'Giá trị giờ chưa xuất' : 'Unbilled estimated value';
@@ -263,11 +316,15 @@ class BiProductivityController extends Controller
         return $this->csv(
             "bi-productivity-people_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
             $headers,
-            collect($rows)->map(function ($r) use ($money) {
+            collect($rows)->map(function ($r) use ($money, $vi) {
                 $row = [$r['name'], $r['logged_minutes'], $r['project_billable_minutes'],
                     $r['project_non_billable_minutes'], $r['internal_minutes'],
                     $r['billable_ratio_percent'],
-                    $r['period_capacity_minutes'], $r['capacity_utilization_percent'],
+                    $r['scheduled_minutes'], $r['holiday_minutes'],
+                    $r['leave_minutes'], $r['makeup_minutes'],
+                    $r['period_capacity_minutes'],
+                    $r['capacity_complete'] ? ($vi ? 'Có' : 'Yes') : ($vi ? 'Không' : 'No'),
+                    $r['capacity_utilization_percent'],
                     $r['committed_week']['committed_minutes'], $r['unbilled_minutes']];
                 if ($money) {
                     $row[] = $r['unbilled_estimated_value'];
@@ -291,11 +348,15 @@ class BiProductivityController extends Controller
         $headers = $vi
             ? ['Nhóm', 'Thành viên', 'Giờ đã ghi (phút)', 'Giờ dự án tính phí (phút)',
                 'Giờ dự án không tính phí (phút)', 'Giờ nội bộ (phút)',
-                'Tỉ lệ giờ tính phí %', 'Sức chứa kỳ (phút)', 'Mức dùng sức chứa %',
+                'Tỉ lệ giờ tính phí %', 'Lịch kỳ (phút)', 'Ngày lễ (phút)',
+                'Nghỉ đã xác nhận (phút)', 'Làm bù (phút)',
+                'Sức chứa kỳ (phút)', 'Sức chứa đầy đủ', 'Mức dùng sức chứa %',
                 'Giờ chưa xuất (phút)']
             : ['Team', 'Members', 'Logged minutes', 'Project billable minutes',
                 'Project non-billable minutes', 'Internal minutes',
-                'Billable ratio %', 'Period capacity minutes', 'Capacity utilization %',
+                'Billable ratio %', 'Scheduled minutes', 'Holiday minutes',
+                'Confirmed leave minutes', 'Make-up minutes',
+                'Period capacity minutes', 'Capacity complete', 'Capacity utilization %',
                 'Unbilled minutes'];
         if ($money) {
             $headers[] = $vi ? 'Giá trị giờ chưa xuất' : 'Unbilled estimated value';
@@ -307,11 +368,15 @@ class BiProductivityController extends Controller
         return $this->csv(
             "bi-productivity-teams_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
             $headers,
-            collect($rows)->map(function ($r) use ($money) {
+            collect($rows)->map(function ($r) use ($money, $vi) {
                 $row = [$r['team_name'], $r['member_count'], $r['logged_minutes'],
                     $r['project_billable_minutes'], $r['project_non_billable_minutes'],
                     $r['internal_minutes'], $r['billable_ratio_percent'],
-                    $r['period_capacity_minutes'], $r['capacity_utilization_percent'],
+                    $r['scheduled_minutes'], $r['holiday_minutes'],
+                    $r['leave_minutes'], $r['makeup_minutes'],
+                    $r['period_capacity_minutes'],
+                    $r['capacity_complete'] ? ($vi ? 'Có' : 'Yes') : ($vi ? 'Không' : 'No'),
+                    $r['capacity_utilization_percent'],
                     $r['unbilled_minutes']];
                 if ($money) {
                     $row[] = $r['unbilled_estimated_value'];
@@ -338,14 +403,22 @@ class BiProductivityController extends Controller
             "bi-productivity-trend_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
             $vi ? ['Kỳ', 'Giờ đã ghi (phút)', 'Giờ dự án tính phí (phút)',
                 'Giờ dự án không tính phí (phút)', 'Giờ nội bộ (phút)',
-                'Tỉ lệ giờ tính phí %', 'Sức chứa (phút)', 'Mức dùng sức chứa %']
+                'Tỉ lệ giờ tính phí %', 'Lịch (phút)', 'Ngày lễ (phút)',
+                'Nghỉ đã xác nhận (phút)', 'Làm bù (phút)',
+                'Sức chứa (phút)', 'Sức chứa đầy đủ', 'Mức dùng sức chứa %']
                 : ['Period', 'Logged minutes', 'Project billable minutes',
                     'Project non-billable minutes', 'Internal minutes',
-                    'Billable ratio %', 'Capacity minutes', 'Capacity utilization %'],
+                    'Billable ratio %', 'Scheduled minutes', 'Holiday minutes',
+                    'Confirmed leave minutes', 'Make-up minutes',
+                    'Capacity minutes', 'Capacity complete', 'Capacity utilization %'],
             collect($buckets)->map(fn ($b) => [$b['label'], $b['logged_minutes'],
                 $b['project_billable_minutes'], $b['project_non_billable_minutes'],
                 $b['internal_minutes'], $b['billable_ratio_percent'],
-                $b['capacity_minutes'], $b['capacity_utilization_percent']])->all()
+                $b['scheduled_minutes'], $b['holiday_minutes'],
+                $b['leave_minutes'], $b['makeup_minutes'],
+                $b['capacity_minutes'],
+                $b['capacity_complete'] ? ($vi ? 'Có' : 'Yes') : ($vi ? 'Không' : 'No'),
+                $b['capacity_utilization_percent']])->all()
         );
     }
 

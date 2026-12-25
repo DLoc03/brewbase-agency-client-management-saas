@@ -114,7 +114,11 @@ aggregate, other responses compute it on read).
 - `memberships.cost_rate`, `memberships.billable_rate` (decimal,
   nullable) — hourly rates in the agency `base_currency`.
 - `memberships.weekly_capacity_minutes` (unsigned integer, default
-  2400 — a 40-hour week).
+  2400 — a 40-hour week). Since Lat 4 (BI-104) the work schedule
+  is the source of truth for capacity; this column is a mirror of
+  the effective weekly scheduled total. Editing it directly
+  (rates screen, seeds) rewrites the member schedule override as
+  a Mon–Fri spread of that total.
 - Permissions `time.rates.view` / `time.rates.manage` exist in the
   catalogue but **no non-Owner role holds them this round** (chủ dự án
   ruling: cost rate Owner-only; Admin/Accountant not yet). The
@@ -147,17 +151,68 @@ surface missing snapshots instead of counting them as zero.
 - Week runs Monday–Sunday in the agency timezone; `?week=YYYY-MM-DD`
   selects any day inside the wanted week (default: current week).
   Response carries `week {start, end, timezone}`.
-- Per active staff member: `weekly_capacity_minutes`,
-  `logged_minutes` (entries whose `started_at` falls inside the
-  agency-local week), `remaining_estimate_minutes` (open assigned
-  tasks, per task `max(estimated_minutes − logged on task, 0)`;
-  tasks without an estimate contribute 0), `committed_minutes`
-  (logged + remaining), `utilization_percent` (committed/capacity,
-  null when capacity is 0) and `status`: `available` below 80%
-  committed, `busy` from 80% to 100%, `overloaded` above 100%
-  (any committed minutes with zero capacity is overloaded).
-- Capacity is observational only: no auto-assignment, no leave
-  calendar.
+- Per active staff member: `weekly_capacity_minutes` (real
+  capacity of the week, Lat 4), `logged_minutes` (entries whose
+  `started_at` falls inside the agency-local week),
+  `remaining_estimate_minutes` (open assigned tasks, per task
+  `max(estimated_minutes − logged on task, 0)`; tasks without an
+  estimate contribute 0), `committed_minutes` (logged +
+  remaining), `utilization_percent` (committed/capacity, one
+  decimal, null when capacity is 0 or incomplete) and `status`:
+  `available` below 80% committed, `busy` from 80% to 100%,
+  `overloaded` above 100% (any committed minutes with zero
+  capacity is overloaded), `unknown` when no schedule exists.
+  The breakdown rides beside it: `schedule_source`
+  (`member`/`agency`/`missing`), `scheduled_minutes`,
+  `holiday_minutes`, `leave_minutes`, `annual_leave_minutes`,
+  `unpaid_leave_minutes`, `makeup_minutes`, `capacity_minutes`,
+  `capacity_complete`, `incomplete_reasons`,
+  `pending_leave_minutes`, `pending_leave_records`.
+- Capacity is observational only: no auto-assignment.
+
+### Work schedules, holidays, leave (Lat 4 / BI-104, DEC-045)
+
+Real capacity = scheduled − holiday − confirmed leave +
+confirmed make-up, computed per day with priority caps (holiday
+first, leave capped at the remaining scheduled day, make-up adds
+on top; never negative). Example: 40h scheduled − 8h confirmed
+leave = 32h capacity; 30h committed = 93.8%.
+
+- `work_schedules`: one agency default (`membership_id` null)
+  plus optional per-member overrides replacing it entirely;
+  `weekday_minutes` maps ISO weekday 1 (Mon) .. 7 (Sun) to
+  minutes. New agencies start Mon–Fri 8h; existing agencies were
+  backfilled the same way, and members whose weekly capacity
+  differed from 2400 received a Mon–Fri override with that
+  total, so numbers did not change on upgrade. Removing the
+  agency default leaves members without an override with null,
+  incomplete capacity — missing data, never zero.
+- `holidays`: agency-wide, `starts_on`/`ends_on`,
+  `minutes_per_day` null = whole scheduled day; cancelled
+  holidays stay for audit and never deduct.
+- `leave_records`: `annual_leave` / `unpaid_leave` /
+  `makeup_work` per membership, `minutes_per_day` null on leave
+  = whole scheduled day; make-up work requires explicit minutes.
+  Status `pending` → `confirmed` / `rejected`, or `cancelled`.
+  Only confirmed records move capacity.
+- Permissions: every staff member records their own leave under
+  `time.view` (starts `pending`, editable/cancellable while
+  pending or rejected; editing a rejected record returns it to
+  pending). `leave.manage` (Owner/Admin) confirms/rejects,
+  creates/edits records for other members (created confirmed),
+  and manages holidays and schedules. Owner/Admin/PM see the
+  whole team's leave and capacity without money; Member, Sales
+  and Accountant see only their own records, and capacity/BI
+  surfaces stay behind `workload.view`.
+- Endpoints: `GET/POST /leave-records`,
+  `GET /leave-records/export` (CSV, same scope),
+  `PATCH /leave-records/{id}`,
+  `POST /leave-records/{id}/confirm|reject|cancel`,
+  `GET/POST /holidays`, `PATCH /holidays/{id}`,
+  `POST /holidays/{id}/cancel|reactivate`,
+  `GET /work-schedules`, `PUT/DELETE /work-schedules/agency`,
+  `PUT/DELETE /work-schedules/members/{membership}`.
+  Cross-agency records answer 404.
 
 ## 8. RC-3 scope (BE-030)
 

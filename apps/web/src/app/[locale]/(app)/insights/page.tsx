@@ -33,6 +33,7 @@ import {
   getDataQuality,
   getDrillExpenses,
   getDrillInvoices,
+  getDrillOperatingCosts,
   getDrillPayments,
   getDrillTimeEntries,
   getProjectProfitability,
@@ -81,7 +82,8 @@ type DrillRequest =
   | { kind: "invoices"; title: string; params: Parameters<typeof getDrillInvoices>[0] }
   | { kind: "payments"; title: string; params: Parameters<typeof getDrillPayments>[0] }
   | { kind: "time"; title: string; params: Parameters<typeof getDrillTimeEntries>[0] }
-  | { kind: "expenses"; title: string; params: Parameters<typeof getDrillExpenses>[0] };
+  | { kind: "expenses"; title: string; params: Parameters<typeof getDrillExpenses>[0] }
+  | { kind: "operating"; title: string; params: Parameters<typeof getDrillOperatingCosts>[0] };
 
 type T = ReturnType<typeof useTranslations>;
 
@@ -273,6 +275,178 @@ type TabProps = {
   openDrill: (drill: DrillRequest) => void;
 };
 
+/**
+ * Lat 3 (BI-103) operating-profit layer: project profit minus
+ * internal-time cost minus agency operating costs. A period with
+ * no operating record shows "not recorded", never a fake zero;
+ * incomplete reasons and the salary double-count risk render
+ * beside the numbers they qualify.
+ */
+function OperatingSection({
+  data,
+  period,
+  currency,
+  locale,
+  t,
+  openDrill,
+}: {
+  data: ProjectProfitability;
+  period: BiPeriodParams;
+  currency: string;
+  locale: string;
+  t: T;
+  openDrill: (drill: DrillRequest) => void;
+}) {
+  const tCosts = useTranslations("OperatingCosts");
+  const operating = data.operating;
+  const previous = data.previous_operating;
+  const delta =
+    operating.operating_profit !== null && previous.operating_profit !== null
+      ? (() => {
+          const prev = parseFloat(previous.operating_profit);
+          if (prev === 0) return null;
+          return (
+            ((parseFloat(operating.operating_profit) - prev) / Math.abs(prev)) * 100
+          );
+        })()
+      : null;
+  const reasonText = (reason: string) =>
+    reason === "operating_costs_partial_coverage"
+      ? t("operating.reasons.operating_costs_partial_coverage", {
+          covered: operating.coverage.months_covered,
+          months: operating.coverage.months_in_period,
+        })
+      : t(`operating.reasons.${reason}` as never);
+
+  return (
+    <section className="space-y-3 rounded-card bg-card p-4 shadow-soft sm:p-5">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold">{t("operating.title")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("operating.subtitle")}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <button
+            type="button"
+            onClick={() =>
+              openDrill({
+                kind: "operating",
+                title: t("drill.operatingCosts"),
+                params: period,
+              })
+            }
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-accent motion-reduce:transition-none"
+          >
+            <Icon name="wallet" className="h-4 w-4" />
+            {t("operating.viewRecords")}
+          </button>
+          <a
+            href={biExportUrl("operating", { ...period, locale })}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium transition-colors hover:bg-accent motion-reduce:transition-none"
+          >
+            <Icon name="download" className="h-4 w-4" />
+            {t("operating.exportCsv")}
+          </a>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
+        <StatCard
+          label={t("operating.projectProfit")}
+          value={money(operating.project_profit, currency, locale)}
+          valueClass={profitClass(operating.project_profit)}
+        />
+        <StatCard
+          label={t("operating.internalTimeCost")}
+          value={`−${money(operating.internal_time_cost, currency, locale)}`}
+          sub={
+            <span className="text-xs text-muted-foreground">
+              {formatMinutes(operating.internal_minutes)}
+            </span>
+          }
+        />
+        <StatCard
+          label={t("operating.operatingCosts")}
+          value={
+            operating.operating_costs_total !== null
+              ? `−${money(operating.operating_costs_total, currency, locale)}`
+              : t("operating.notRecorded")
+          }
+          valueClass={
+            operating.operating_costs_total !== null
+              ? "text-foreground"
+              : "text-amber-700"
+          }
+        />
+        <StatCard
+          label={t("operating.operatingProfit")}
+          value={
+            operating.operating_profit !== null
+              ? money(operating.operating_profit, currency, locale)
+              : t("operating.notRecorded")
+          }
+          valueClass={
+            operating.operating_profit !== null
+              ? profitClass(operating.operating_profit)
+              : "text-amber-700"
+          }
+          sub={<DeltaChip value={delta} locale={locale} t={t} />}
+        />
+      </div>
+      {!operating.complete ? (
+        <div className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <p className="flex items-center gap-2 font-medium">
+            <Icon name="alert-triangle" className="h-4 w-4 shrink-0" />
+            {t("operating.incompleteTitle")}
+          </p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            {operating.incomplete_reasons.map((reason) => (
+              <li key={reason}>{reasonText(reason)}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {operating.double_count_risk ? (
+        <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <Icon name="alert-triangle" className="mt-0.5 h-4 w-4 shrink-0" />
+          {t("operating.doubleCount", {
+            total: money(operating.includes_staff_cost_total, currency, locale),
+          })}
+        </p>
+      ) : null}
+      {operating.has_manual_conversion ? (
+        <p className="text-xs text-muted-foreground">
+          {t("operating.manualConversion")}
+        </p>
+      ) : null}
+      {operating.operating_costs_recorded ? (
+        <div>
+          <p className="mb-2 text-sm font-medium">{t("operating.byCategory")}</p>
+          <ul className="divide-y divide-slate-100">
+            {operating.by_category
+              .filter((row) => row.count > 0)
+              .map((row) => (
+                <li
+                  key={row.category}
+                  className="flex min-w-0 items-center justify-between gap-3 py-2 text-sm"
+                >
+                  <span className="min-w-0 truncate">
+                    {tCosts(`categories.${row.category}`)}
+                    <span className="text-muted-foreground"> · {row.count}</span>
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {money(row.total, currency, locale)}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: TabProps) {
   const tProjects = useTranslations("Projects");
   const [sort, setSort] = useState("profit");
@@ -393,6 +567,14 @@ function ProjectsTab({ period, currency, locale, t, onForbidden, openDrill }: Ta
               to: data.previous_to,
             })}
           </p>
+          <OperatingSection
+            data={data}
+            period={period}
+            currency={currency}
+            locale={locale}
+            t={t}
+            openDrill={openDrill}
+          />
           {data.rows.length === 0 ? (
             <EmptyBlock t={t} />
           ) : (
@@ -1091,6 +1273,31 @@ function DataQualityTab({ period, currency, locale, t, onForbidden, openDrill }:
                 </span>
               }
             />
+            <StatCard
+              label={t("dataQuality.operatingCosts")}
+              value={
+                data.operating_costs_recorded
+                  ? money(data.operating_costs_total, currency, locale)
+                  : t("operating.notRecorded")
+              }
+              valueClass={
+                data.operating_costs_recorded ? "text-foreground" : "text-amber-700"
+              }
+              sub={
+                <span className="text-xs text-muted-foreground">
+                  {data.operating_costs_recorded
+                    ? t("dataQuality.operatingCostsNote", {
+                        count: data.operating_costs_count,
+                        covered: data.operating_coverage_months,
+                        months: data.operating_period_months,
+                      })
+                    : t("dataQuality.operatingNotRecorded")}
+                  {data.operating_double_count_risk
+                    ? ` ${t("dataQuality.operatingDoubleCount")}`
+                    : ""}
+                </span>
+              }
+            />
           </div>
         </>
       ) : null}
@@ -1107,7 +1314,12 @@ type DrillData =
       total: string;
       missingMinutes: number;
     }
-  | { kind: "expenses"; rows: DrillExpenseRow[]; total: string };
+  | { kind: "expenses"; rows: DrillExpenseRow[]; total: string }
+  | {
+      kind: "operating";
+      rows: import("@/lib/operating-costs/types").OperatingCost[];
+      total: string;
+    };
 
 function DrillDialog({
   drill,
@@ -1123,6 +1335,7 @@ function DrillDialog({
   onClose: () => void;
 }) {
   const tInvoices = useTranslations("Finance");
+  const tCosts = useTranslations("OperatingCosts");
   const [data, setData] = useState<DrillData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -1145,6 +1358,9 @@ function DrillDialog({
             total: res.total_cost,
             missingMinutes: res.missing_snapshot_minutes,
           };
+        } else if (drill.kind === "operating") {
+          const res = await getDrillOperatingCosts(drill.params);
+          next = { kind: "operating", rows: res.rows, total: res.total };
         } else {
           const res = await getDrillExpenses(drill.params);
           next = {
@@ -1294,7 +1510,33 @@ function DrillDialog({
                             </p>
                           </li>
                         ))
-                      : data.rows.map((row) => (
+                      : data.kind === "operating"
+                        ? data.rows.map((row) => (
+                            <li
+                              key={row.id}
+                              className="flex min-w-0 items-center justify-between gap-3 py-3"
+                            >
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium">
+                                  {row.name}
+                                </p>
+                                <p className="truncate text-xs text-muted-foreground">
+                                  {tCosts(`categories.${row.category}`)} ·{" "}
+                                  {date(row.period_start)} – {date(row.period_end)}
+                                  {row.includes_staff_cost
+                                    ? ` · ${tCosts("staffCostChip")}`
+                                    : ""}
+                                  {row.currency !== currency
+                                    ? ` · ${t("drill.original")} ${money(row.amount, row.currency, locale)}`
+                                    : ""}
+                                </p>
+                              </div>
+                              <p className="shrink-0 text-sm font-semibold tabular-nums">
+                                {money(row.converted_amount, currency, locale)}
+                              </p>
+                            </li>
+                          ))
+                        : data.rows.map((row) => (
                           <li
                             key={row.id}
                             className="flex min-w-0 items-center justify-between gap-3 py-3"
@@ -1438,6 +1680,7 @@ export default function InsightsPage() {
           <HelpHint
             topics={[
               "biProfitability",
+              "biOperatingProfit",
               "biCashFlow",
               "biAging",
               "biCapacityVsBillable",

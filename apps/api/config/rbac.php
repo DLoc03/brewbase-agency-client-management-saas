@@ -84,6 +84,12 @@ return [
         // categories are managed by Owner/Admin; every staff role
         // records internal time under time.view.
         'time.activities.manage',
+        // Lat 3 operating costs (BI-103): agency-level money is
+        // Owner-only this round, like profit — no non-Owner role
+        // below holds these keys, so ledger, BI operating profit,
+        // drill-down and CSV all answer 403 for other roles.
+        'operating_costs.view',
+        'operating_costs.manage',
         // Finance & Billing module (docs/FINANCE_CONTRACT.md, DEC-019).
         'invoices.view',
         'invoices.create',

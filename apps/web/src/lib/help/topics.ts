@@ -34,6 +34,8 @@ export const HELP_TOPICS = [
   "portalInvoices",
   // FE-065 (BI-1b): Business Insights metric guides with formulas.
   "biProfitability",
+  // Lat 3 (BI-103): operating-profit layer + recurring templates.
+  "biOperatingProfit",
   "biCashFlow",
   "biAging",
   "biDataQuality",

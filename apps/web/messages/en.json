@@ -255,7 +255,8 @@
       "invoices": "Invoices",
       "reports": "Reports",
       "time": "Time",
-      "insights": "Business Insights"
+      "insights": "Business Insights",
+      "operatingCosts": "Operating costs"
     },
     "navGroups": {
       "overview": "Overview",
@@ -1562,7 +1563,7 @@
   "BusinessInsights": {
     "title": "Business Insights",
     "subtitle": "Project/client profitability and cash flow from recorded operations — the BI-1 foundation (DEC-044).",
-    "noteProfitNotCompany": "Profit here is project/client profit, not whole-company net profit, because agency-level operating costs are not in the system yet.",
+    "noteProfitNotCompany": "Project profit is not whole-company profit until internal-time cost and agency operating costs are subtracted — see the operating-profit layer below.",
     "noteDraftSeparate": "Unlike the older Reports: BI-1 separates draft invoices from issued revenue; drafts only appear in the backlog reminder.",
     "tabs": {
       "projects": "Project profit",
@@ -1612,6 +1613,27 @@
       "outstanding": "Outstanding receivables",
       "notYetDue": "Not yet due"
     },
+      "operating": {
+        "title": "Operating profit",
+        "subtitle": "Project profit minus internal-time cost minus agency operating costs. Operating costs are never allocated to a project.",
+        "projectProfit": "Project profit",
+        "internalTimeCost": "Internal-time cost",
+        "operatingCosts": "Agency operating costs",
+        "operatingProfit": "Operating profit",
+        "notRecorded": "Not recorded yet",
+        "incompleteTitle": "Operating profit is incomplete",
+        "reasons": {
+          "operating_costs_not_recorded": "No operating costs are recorded for this period, so operating profit cannot be measured yet — it is not zero. Record them under Operating costs.",
+          "operating_costs_partial_coverage": "Operating records cover {covered} of {months} month(s) in this period; the missing months are not zero cost.",
+          "internal_time_not_recorded": "No internal time is recorded in this period; internal-time cost may be understated.",
+          "missing_cost_snapshot": "Some logged time has no cost-rate snapshot, so time cost is understated."
+        },
+        "doubleCount": "Double-count risk: {total} of operating costs include staff cost while internal time is also recorded in this period. Check the same salary is not counted twice.",
+        "manualConversion": "Includes manually converted foreign-currency operating costs.",
+        "byCategory": "Operating costs by category",
+        "viewRecords": "View records",
+        "exportCsv": "Operating CSV"
+      },
     "projects": {
       "project": "Project",
       "sort": "Sort",
@@ -1654,7 +1676,11 @@
       "costNoInvoice": "Projects with cost but no issued invoice",
       "costNoInvoiceNote": "Time/cost already spent, but no invoice issued yet.",
       "manualConversion": "Manually converted expenses",
-      "manualConversionNote": "Foreign-currency expenses converted by hand in the period — check the rate source when reconciling."
+      "manualConversionNote": "Foreign-currency expenses converted by hand in the period — check the rate source when reconciling.",
+      "operatingCosts": "Operating-cost records",
+      "operatingCostsNote": "{count} active record(s) covering {covered}/{months} month(s); an empty ledger is missing data, not zero cost.",
+      "operatingNotRecorded": "No operating costs recorded in this period — operating profit cannot be measured yet.",
+      "operatingDoubleCount": "Salary-like operating costs overlap internal time in this period — possible double counting."
     },
     "drill": {
       "invoices": "Source invoices",
@@ -1663,6 +1689,7 @@
       "payments": "Source payments",
       "timeEntries": "Source time entries",
       "expenses": "Source expenses",
+      "operatingCosts": "Source operating costs",
       "close": "Close",
       "empty": "No source records in this period.",
       "number": "Invoice number",
@@ -1912,6 +1939,127 @@
       }
     }
   },
+    "OperatingCosts": {
+      "title": "Operating costs",
+      "subtitle": "Agency-level costs by period — premises, software, marketing, equipment and external services. They reduce operating profit only; they are never allocated to a project.",
+      "ownerOnlyNote": "Operating money is visible to the Owner only.",
+      "tabs": {
+        "records": "Records",
+        "templates": "Recurring templates"
+      },
+      "categories": {
+        "premises": "Premises",
+        "software": "Software",
+        "marketing": "Marketing",
+        "equipment": "Equipment",
+        "external_services": "External services",
+        "other": "Other"
+      },
+      "statuses": {
+        "active": "Active",
+        "cancelled": "Cancelled",
+        "all": "All statuses"
+      },
+      "frequencies": {
+        "monthly": "Monthly",
+        "quarterly": "Quarterly"
+      },
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "category": "Category",
+        "allCategories": "All categories",
+        "status": "Status",
+        "apply": "Apply",
+        "reset": "This month"
+      },
+      "summary": {
+        "total": "Active total in period",
+        "count": "{count} active record(s)",
+        "byCategory": "By category"
+      },
+      "actions": {
+        "add": "Add cost",
+        "addTemplate": "Add template",
+        "edit": "Edit",
+        "cancelRecord": "Cancel record",
+        "reactivate": "Reactivate",
+        "generate": "Generate periods",
+        "deactivate": "Deactivate",
+        "activate": "Activate",
+        "exportCsv": "Export CSV",
+        "save": "Save",
+        "close": "Close",
+        "confirmCancelTitle": "Cancel this record?",
+        "confirmCancelBody": "The record stays in the ledger as cancelled and leaves every total. Other periods are not affected, and it will not be regenerated.",
+        "confirmCancel": "Cancel record"
+      },
+      "table": {
+        "name": "Name",
+        "category": "Category",
+        "period": "Period",
+        "spentOn": "Spent on",
+        "amount": "Converted amount",
+        "status": "Status",
+        "template": "From template"
+      },
+      "templateTable": {
+        "name": "Name",
+        "frequency": "Frequency",
+        "startsOn": "Starts",
+        "endsOn": "Ends",
+        "amount": "Amount per period",
+        "generated": "Generated",
+        "state": "State"
+      },
+      "templateState": {
+        "active": "Active",
+        "inactive": "Inactive"
+      },
+      "generatedInfo": "{count} record(s) generated · last period {last}",
+      "generatedNone": "No records generated yet",
+      "empty": "No operating records in this period yet. Add a one-off cost or a recurring template — an empty ledger is missing data, not zero cost.",
+      "emptyTemplates": "No recurring templates yet. A template generates a real record for each month or quarter that you can edit or cancel on its own.",
+      "staffCostChip": "Includes staff cost",
+      "doubleCountWarning": "This amount includes staff cost. If the same people also log internal time, operating profit would count them twice — check before saving.",
+      "form": {
+        "createTitle": "Add operating cost",
+        "editTitle": "Edit operating cost",
+        "createTemplateTitle": "Add recurring template",
+        "editTemplateTitle": "Edit recurring template",
+        "templateNote": "Editing a template only shapes periods generated afterwards; records already generated keep their values.",
+        "recordNote": "Editing changes this period only — the template and other periods stay as they are.",
+        "name": "Name",
+        "category": "Category",
+        "amount": "Amount",
+        "currency": "Currency",
+        "convertedAmount": "Converted amount ({currency})",
+        "convertedHint": "Leave empty when the amount is already in {currency}.",
+        "periodStart": "Period from",
+        "periodEnd": "Period to",
+        "spentOn": "Spent on",
+        "frequency": "Frequency",
+        "startsOn": "First period starts",
+        "endsOn": "Ends on (optional)",
+        "generateUntil": "Generate records through",
+        "generateUntilHint": "Records are generated up to this date now; later periods are generated explicitly.",
+        "includesStaffCost": "Includes staff / salary cost",
+        "notes": "Notes",
+        "generateTitle": "Generate periods",
+        "generateBody": "Generate real records for “{name}” through the date below. Existing periods — including cancelled ones — are skipped, never overwritten.",
+        "generateUntilLabel": "Generate through",
+        "generatedResult": "Created {created} record(s), skipped {skipped} existing period(s)."
+      },
+      "errors": {
+        "loadFailed": "Could not load operating costs. Please try again.",
+        "saveFailed": "Could not save. Check the fields and try again.",
+        "nameRequired": "Enter a name.",
+        "amountInvalid": "Enter an amount of 0 or more.",
+        "currencyInvalid": "Enter a 3-letter currency code.",
+        "periodInvalid": "The period end must be on or after the period start.",
+        "templateInactive": "This template is inactive. Activate it before generating periods."
+      }
+    },
   "Settings": {
     "title": "Workspace settings",
     "subtitle": "Manage your workspace details.",
@@ -3655,6 +3803,28 @@
           }
         ]
       },
+        "biOperatingProfit": {
+          "title": "Reading operating profit",
+          "summary": "How project profit becomes operating profit once internal time and agency operating costs are subtracted.",
+          "steps": [
+            {
+              "title": "Three profit layers",
+              "body": "Formula: Operating profit = Project profit − Internal-time cost − Agency operating costs. Example: 5,600 − 800 − 1,200 = 3,600. Operating costs (premises, software, marketing, equipment, external services) are never allocated to a project."
+            },
+            {
+              "title": "Recurring templates, real records",
+              "body": "A monthly/quarterly template generates a real record per period under Operating costs. Edit or cancel one period without touching the others; editing the template only shapes periods generated afterwards, and a cancelled period is never regenerated."
+            },
+            {
+              "title": "Missing data is not zero",
+              "body": "With no operating record in the period, operating profit shows as not recorded instead of a number. Partial month coverage, missing internal time and missing rate snapshots flag the figure incomplete beside the number."
+            },
+            {
+              "title": "Watch double counting",
+              "body": "Tick “includes staff cost” on salary-like operating records. When internal time is also logged in the same period, Business Insights warns that the same salary may be counted twice. Operating money is Owner-only on screen, drill-down and CSV."
+            }
+          ]
+        },
       "biCashFlow": {
         "title": "Reading issued vs collected cash flow",
         "summary": "How issued invoices differ from cash received, and how to read collection rate.",

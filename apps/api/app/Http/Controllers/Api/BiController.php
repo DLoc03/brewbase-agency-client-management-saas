@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\ProjectExpense;
+use App\Models\OperatingCost;
 use App\Models\TimeEntry;
 use App\Support\BiReport;
+use App\Support\OperatingCosts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -47,7 +49,112 @@ class BiController extends Controller
                 'collected' => BiReport::delta((float) $totals['collected'], (float) $prevTotals['collected']),
             ],
             'draft_backlog' => BiReport::draftBacklog(),
+            // Lat 3 (BI-103): operating-profit layer over the same
+            // period totals — project profit minus internal-time
+            // cost minus agency operating costs. This route is
+            // already Owner-only, matching operating_costs.view.
+            'operating' => OperatingCosts::summary(
+                $period['from'], $period['to'],
+                (float) $totals['profit'],
+                (int) $totals['missing_snapshot_minutes'],
+            ),
+            'previous_operating' => OperatingCosts::summary(
+                $period['prev_from'], $period['prev_to'],
+                (float) $prevTotals['profit'],
+                (int) $prevTotals['missing_snapshot_minutes'],
+            ),
         ]]);
+    }
+
+    /**
+     * Lat 3 operating profit (Owner-only via operating_costs.view):
+     * the three profit layers with completeness flags — missing
+     * operating records report null, never zero.
+     */
+    public function operatingProfit(Request $request): JsonResponse
+    {
+        $data = $this->validatePeriod($request);
+        $period = BiReport::period($data['from'] ?? null, $data['to'] ?? null);
+        $totals = BiReport::totals(BiReport::projectRows($period['from'], $period['to']));
+        $prevTotals = BiReport::totals(BiReport::projectRows($period['prev_from'], $period['prev_to']));
+        $operating = OperatingCosts::summary(
+            $period['from'], $period['to'],
+            (float) $totals['profit'], (int) $totals['missing_snapshot_minutes'],
+        );
+        $previous = OperatingCosts::summary(
+            $period['prev_from'], $period['prev_to'],
+            (float) $prevTotals['profit'], (int) $prevTotals['missing_snapshot_minutes'],
+        );
+
+        return response()->json(['data' => [
+            'currency' => BiReport::currency(),
+            'from' => $period['from']->toDateString(),
+            'to' => $period['to']->toDateString(),
+            'previous_from' => $period['prev_from']->toDateString(),
+            'previous_to' => $period['prev_to']->toDateString(),
+            'operating' => $operating,
+            'previous_operating' => $previous,
+            'delta_percent' => [
+                'operating_profit' => $operating['operating_profit'] !== null
+                    && $previous['operating_profit'] !== null
+                    ? BiReport::delta(
+                        (float) $operating['operating_profit'],
+                        (float) $previous['operating_profit'],
+                    ) : null,
+            ],
+        ]]);
+    }
+
+    /** Drill-down: operating records behind the operating layer. */
+    public function drillOperatingCosts(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+            'category' => ['nullable', 'in:'.implode(',', OperatingCost::CATEGORIES)],
+        ]);
+        $period = BiReport::period($data['from'] ?? null, $data['to'] ?? null);
+        $rows = OperatingCosts::activeInPeriod(
+            $period['from'], $period['to'], $data['category'] ?? null
+        );
+
+        return response()->json(['data' => [
+            'currency' => BiReport::currency(),
+            'rows' => $rows->map(fn (OperatingCost $c) => OperatingCosts::present($c))->values()->all(),
+            'total' => BiReport::fmt((float) $rows->sum('converted_amount')),
+        ]]);
+    }
+
+    public function operatingProfitExport(Request $request): StreamedResponse
+    {
+        $data = $this->validatePeriod($request);
+        $period = BiReport::period($data['from'] ?? null, $data['to'] ?? null);
+        $totals = BiReport::totals(BiReport::projectRows($period['from'], $period['to']));
+        $operating = OperatingCosts::summary(
+            $period['from'], $period['to'],
+            (float) $totals['profit'], (int) $totals['missing_snapshot_minutes'],
+        );
+        $vi = ($data['locale'] ?? 'vi') === 'vi';
+        $labels = OperatingCostController::categoryLabels($vi);
+        $rows = [
+            [$vi ? 'Lợi nhuận dự án' : 'Project profit', $operating['project_profit']],
+            [$vi ? 'Chi phí giờ nội bộ' : 'Internal time cost', $operating['internal_time_cost']],
+            [$vi ? 'Chi phí vận hành agency' : 'Agency operating costs', $operating['operating_costs_total']],
+            [$vi ? 'Lợi nhuận vận hành' : 'Operating profit', $operating['operating_profit']],
+            [$vi ? 'Đầy đủ dữ liệu' : 'Data complete', $operating['complete'] ? ($vi ? 'Có' : 'Yes') : ($vi ? 'Chưa' : 'No')],
+        ];
+        foreach ($operating['by_category'] as $category) {
+            $rows[] = [
+                ($vi ? 'Vận hành · ' : 'Operating · ').($labels[$category['category']] ?? $category['category']),
+                $category['total'],
+            ];
+        }
+
+        return $this->csv(
+            "bi-operating-profit_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
+            $vi ? ['Chỉ số', 'Số tiền', 'Tiền tệ'] : ['Metric', 'Amount', 'Currency'],
+            collect($rows)->map(fn ($r) => [$r[0], $r[1], BiReport::currency()])->all(),
+        );
     }
 
     public function clients(Request $request): JsonResponse

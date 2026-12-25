@@ -31,6 +31,10 @@ export function useNavItems(): NavItem[] {
     { key: "tasks", href: "/tasks", icon: "check-square", group: "management", disabled: true },
     { key: "time", href: "/time", icon: "clock", group: "management", permissions: ["time.view"] },
     { key: "invoices", href: "/invoices", icon: "receipt", group: "finance", permissions: ["invoices.view"] },
+    // Lat 3 (BI-103): agency operating costs are Owner-only money;
+    // the entry hides without operating_costs.view and the direct
+    // link still answers the 403 page.
+    { key: "operatingCosts", href: "/operating-costs", icon: "wallet", group: "finance", permissions: ["operating_costs.view"] },
     { key: "reports", href: "/reports", icon: "chart-bar", group: "finance", permissions: ["invoices.view", "projects.view", "clients.view"] },
     {
       key: "insights",

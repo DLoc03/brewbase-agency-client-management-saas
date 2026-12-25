@@ -132,8 +132,21 @@ export async function getDrillExpenses(
 }
 
 /** CSV export URLs (same query + permission as the screen, DEC-044). */
+export async function getDrillOperatingCosts(
+  params: BiPeriodParams & { category?: string } = {},
+) {
+  const res = await request<{
+    data: {
+      currency: string | null;
+      rows: import("@/lib/operating-costs/types").OperatingCost[];
+      total: string;
+    };
+  }>(`/api/bi/drill-down/operating-costs${qs(params)}`);
+  return res.data;
+}
+
 export function biExportUrl(
-  kind: "projects" | "clients" | "cashFlow" | "aging",
+  kind: "projects" | "clients" | "cashFlow" | "aging" | "operating",
   params: BiPeriodParams & { sort?: string; locale: string },
 ): string {
   const path =
@@ -143,7 +156,9 @@ export function biExportUrl(
         ? "/api/bi/profitability/clients/export"
         : kind === "cashFlow"
           ? "/api/bi/cash-flow/export"
-          : "/api/bi/receivables/aging/export";
+          : kind === "operating"
+            ? "/api/bi/operating-profit/export"
+            : "/api/bi/receivables/aging/export";
   const { from, to, sort, locale } = params;
   return `${path}${qs(kind === "aging" ? { locale } : { from, to, sort, locale })}`;
 }

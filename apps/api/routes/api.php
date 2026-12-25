@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\LeadNoteController;
 use App\Http\Controllers\Api\MemberRateController;
 use App\Http\Controllers\Api\MilestoneController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OperatingCostController;
 use App\Http\Controllers\Api\OwnershipController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAccountController;
@@ -468,6 +469,23 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     Route::get('/bi/data-quality', [BiController::class, 'dataQuality'])->middleware('permission:projects.profitability.view');
     Route::get('/bi/drill-down/time-entries', [BiController::class, 'drillTimeEntries'])->middleware('permission:projects.profitability.view');
     Route::get('/bi/drill-down/expenses', [BiController::class, 'drillExpenses'])->middleware('permission:projects.profitability.view');
+    // Lat 3 (BI-103, DEC-045): agency operating costs + operating
+    // profit. Owner-only money via operating_costs.* (held by no
+    // non-Owner role); ledger, templates, BI summary, drill-down
+    // and CSV share the same gate.
+    Route::get('/operating-costs', [OperatingCostController::class, 'index'])->middleware('permission:operating_costs.view');
+    Route::get('/operating-costs/export', [OperatingCostController::class, 'export'])->middleware('permission:operating_costs.view');
+    Route::post('/operating-costs', [OperatingCostController::class, 'store'])->middleware('permission:operating_costs.manage');
+    Route::patch('/operating-costs/{operatingCost}', [OperatingCostController::class, 'update'])->middleware('permission:operating_costs.manage');
+    Route::post('/operating-costs/{operatingCost}/cancel', [OperatingCostController::class, 'cancel'])->middleware('permission:operating_costs.manage');
+    Route::post('/operating-costs/{operatingCost}/reactivate', [OperatingCostController::class, 'reactivate'])->middleware('permission:operating_costs.manage');
+    Route::get('/operating-cost-templates', [OperatingCostController::class, 'templates'])->middleware('permission:operating_costs.view');
+    Route::post('/operating-cost-templates', [OperatingCostController::class, 'storeTemplate'])->middleware('permission:operating_costs.manage');
+    Route::patch('/operating-cost-templates/{template}', [OperatingCostController::class, 'updateTemplate'])->middleware('permission:operating_costs.manage');
+    Route::post('/operating-cost-templates/{template}/generate', [OperatingCostController::class, 'generate'])->middleware('permission:operating_costs.manage');
+    Route::get('/bi/operating-profit', [BiController::class, 'operatingProfit'])->middleware('permission:operating_costs.view');
+    Route::get('/bi/operating-profit/export', [BiController::class, 'operatingProfitExport'])->middleware('permission:operating_costs.view');
+    Route::get('/bi/drill-down/operating-costs', [BiController::class, 'drillOperatingCosts'])->middleware('permission:operating_costs.view');
     Route::get('/bi/cash-flow', [BiController::class, 'cashFlow'])->middleware('permission:invoices.view');
     Route::get('/bi/cash-flow/export', [BiController::class, 'cashFlowExport'])->middleware('permission:invoices.view');
     Route::get('/bi/receivables/aging', [BiController::class, 'aging'])->middleware('permission:invoices.view');

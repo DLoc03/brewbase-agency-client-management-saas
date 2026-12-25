@@ -434,6 +434,13 @@ function PeopleView({
         count: dq.open_tasks_missing_estimate,
       }),
     );
+  if (dq.internal_missing_snapshot_minutes > 0)
+    qualityNotes.push(
+      t("productivity.quality.internalMissingSnapshot", {
+        duration: formatMinutes(dq.internal_missing_snapshot_minutes),
+        count: dq.internal_missing_snapshot_entries,
+      }),
+    );
   if (dq.entries_on_done_or_closed_minutes > 0)
     qualityNotes.push(
       t("productivity.quality.closedWork", {
@@ -444,7 +451,7 @@ function PeopleView({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <Stat
           label={t("productivity.metrics.logged")}
           value={formatMinutes(totals.logged_minutes)}
@@ -456,8 +463,9 @@ function PeopleView({
           sub={
             <span className="text-xs text-muted-foreground">
               {t("productivity.metrics.billableSplit", {
-                billable: formatMinutes(totals.billable_minutes),
-                nonBillable: formatMinutes(totals.non_billable_minutes),
+                billable: formatMinutes(totals.project_billable_minutes),
+                nonBillable: formatMinutes(totals.project_non_billable_minutes),
+                internal: formatMinutes(totals.internal_minutes),
               })}
             </span>
           }
@@ -473,6 +481,25 @@ function PeopleView({
                   })
                 : t("productivity.metrics.capacityHidden")}
             </span>
+          }
+        />
+        <Stat
+          label={t("productivity.metrics.internal")}
+          value={formatMinutes(totals.internal_minutes)}
+          sub={
+            totals.internal_cost !== undefined ? (
+              <span className="text-xs text-muted-foreground">
+                {t("productivity.metrics.internalCost", {
+                  value: money(totals.internal_cost, currency, locale),
+                })}
+                {totals.internal_cost_complete === false &&
+                totals.internal_missing_snapshot_minutes
+                  ? ` · ${t("productivity.metrics.internalMissing", {
+                      duration: formatMinutes(totals.internal_missing_snapshot_minutes),
+                    })}`
+                  : ""}
+              </span>
+            ) : undefined
           }
         />
         <Stat
@@ -520,7 +547,7 @@ function PeopleView({
                       <div className="flex min-w-0 items-center gap-2.5">
                         <Avatar name={row.name} userId={row.user_id} className="h-8 w-8 text-xs" />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">{row.name}</p>
+                          <p className="truncate text-sm font-medium">{row.name}</p>
                           <p className="truncate text-xs text-muted-foreground">
                             {t("productivity.openTasks", {
                               open: row.open_tasks,
@@ -536,9 +563,17 @@ function PeopleView({
                     <td className="px-4 py-3 text-right tabular-nums">
                       {pct(row.billable_ratio_percent, locale)}
                       <span className="block text-xs text-muted-foreground">
-                        {formatMinutes(row.billable_minutes)} /{" "}
-                        {formatMinutes(row.non_billable_minutes)}
+                        {formatMinutes(row.project_billable_minutes)} /{" "}
+                        {formatMinutes(row.project_non_billable_minutes)} /{" "}
+                        {formatMinutes(row.internal_minutes)}
                       </span>
+                      {row.internal_cost !== undefined ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("productivity.metrics.internalCost", {
+                            value: money(row.internal_cost, currency, locale),
+                          })}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {pct(row.capacity_utilization_percent, locale)}
@@ -580,7 +615,7 @@ function PeopleView({
                   <div className="flex min-w-0 items-center gap-2.5">
                     <Avatar name={row.name} userId={row.user_id} className="h-8 w-8 text-xs" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">{row.name}</p>
+                      <p className="truncate text-sm font-medium">{row.name}</p>
                       <p className="truncate text-xs text-muted-foreground">
                         {t("productivity.openTasks", {
                           open: row.open_tasks,
@@ -603,12 +638,13 @@ function PeopleView({
                         t("productivity.metrics.capacityUse"),
                         pct(row.capacity_utilization_percent, locale),
                       ],
+                      [t("productivity.metrics.internal"), formatMinutes(row.internal_minutes)],
                       [t("productivity.metrics.unbilled"), formatMinutes(row.unbilled_minutes)],
                     ] as const
                   ).map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-                      <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                      <dd className="truncate font-medium tabular-nums">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -656,7 +692,7 @@ function TeamsView({
       <p className="text-xs leading-relaxed text-muted-foreground">
         {t("productivity.teamsOverlapNote")}
       </p>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label={t("productivity.agencyLogged")}
           value={formatMinutes(data.agency_totals.logged_minutes)}
@@ -668,6 +704,19 @@ function TeamsView({
         <Stat
           label={t("productivity.metrics.capacityUse")}
           value={pct(data.agency_totals.capacity_utilization_percent, locale)}
+        />
+        <Stat
+          label={t("productivity.metrics.internal")}
+          value={formatMinutes(data.agency_totals.internal_minutes)}
+          sub={
+            data.agency_totals.internal_cost !== undefined ? (
+              <span className="text-xs text-muted-foreground">
+                {t("productivity.metrics.internalCost", {
+                  value: money(data.agency_totals.internal_cost, currency, locale),
+                })}
+              </span>
+            ) : undefined
+          }
         />
       </div>
       {data.rows.length === 0 ? (
@@ -701,6 +750,13 @@ function TeamsView({
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {pct(row.billable_ratio_percent, locale)}
+                      <span className="block text-xs text-muted-foreground">
+                        {t("productivity.metrics.internal")}{" "}
+                        {formatMinutes(row.internal_minutes)}
+                        {row.internal_cost !== undefined
+                          ? ` · ${money(row.internal_cost, currency, locale)}`
+                          : ""}
+                      </span>
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {pct(row.capacity_utilization_percent, locale)}
@@ -721,7 +777,7 @@ function TeamsView({
           <div className="space-y-3 md:hidden">
             {data.rows.map((row) => (
               <article key={row.team_id} className="min-w-0 rounded-card bg-card p-4 shadow-soft">
-                <p className="truncate text-sm font-semibold">{row.team_name}</p>
+                <p className="truncate text-sm font-medium">{row.team_name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {t("productivity.memberCount", { count: row.member_count })}
                 </p>
@@ -742,7 +798,7 @@ function TeamsView({
                   ).map(([label, value]) => (
                     <div key={label} className="min-w-0">
                       <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-                      <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                      <dd className="truncate font-medium tabular-nums">{value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -797,7 +853,7 @@ function TrendView({
               <th className={`${TH} w-[22%] text-left`}>{t("productivity.metrics.logged")}</th>
               <th className={`${TH} w-[18%] text-right`}>{t("productivity.metrics.billableRatio")}</th>
               <th className={`${TH} w-[16%] text-right`}>{t("productivity.metrics.capacityUse")}</th>
-              <th className={`${TH} w-[16%] text-right`}>{t("productivity.metrics.billable")}</th>
+              <th className={`${TH} w-[16%] text-right`}>{t("productivity.metrics.internal")}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -820,7 +876,11 @@ function TrendView({
                   {pct(bucket.capacity_utilization_percent, locale)}
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
-                  {formatMinutes(bucket.billable_minutes)}
+                  {formatMinutes(bucket.internal_minutes)}
+                  <span className="block text-xs text-muted-foreground">
+                    {t("productivity.metrics.billable")}{" "}
+                    {formatMinutes(bucket.project_billable_minutes)}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -835,7 +895,8 @@ function TrendView({
               {(
                 [
                   [t("productivity.metrics.logged"), formatMinutes(bucket.logged_minutes)],
-                  [t("productivity.metrics.billable"), formatMinutes(bucket.billable_minutes)],
+                  [t("productivity.metrics.billable"), formatMinutes(bucket.project_billable_minutes)],
+                  [t("productivity.metrics.internal"), formatMinutes(bucket.internal_minutes)],
                   [
                     t("productivity.metrics.billableRatio"),
                     pct(bucket.billable_ratio_percent, locale),
@@ -848,7 +909,7 @@ function TrendView({
               ).map(([name, value]) => (
                 <div key={name} className="min-w-0">
                   <dt className="truncate text-xs text-muted-foreground">{name}</dt>
-                  <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                  <dd className="truncate font-medium tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -942,7 +1003,7 @@ function UnbilledView({
                 className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-soft sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{row.project_name ?? "—"}</p>
+                  <p className="truncate text-sm font-medium">{row.project_name ?? "—"}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {formatMinutes(row.minutes)} ·{" "}
                     {t("productivity.entryCount", { count: row.entries })}
@@ -987,7 +1048,7 @@ function UnbilledView({
               <article key={row.membership_id} className="min-w-0 rounded-card bg-card p-4 shadow-soft">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <Avatar name={row.name ?? "?"} userId={row.user_id} className="h-8 w-8 text-xs" />
-                  <p className="min-w-0 truncate text-sm font-semibold">{row.name ?? "—"}</p>
+                  <p className="min-w-0 truncate text-sm font-medium">{row.name ?? "—"}</p>
                 </div>
                 <p className="mt-2 text-sm tabular-nums">
                   {formatMinutes(row.minutes)}
@@ -1018,6 +1079,7 @@ function ProductivityDrillDialog({
   t: T;
   onClose: () => void;
 }) {
+  const tt = useTranslations("Time");
   const [entries, setEntries] = useState<ProductivityDrillEntry[] | null>(null);
   const [tasks, setTasks] = useState<ProductivityDrillTask[] | null>(null);
   const [total, setTotal] = useState<number | null>(null);
@@ -1098,14 +1160,29 @@ function ProductivityDrillDialog({
                       >
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium">
-                            {row.project_name ?? "—"}
+                            {row.entry_type === "internal"
+                              ? (row.internal_activity_category_name ??
+                                (row.internal_activity_key
+                                  ? tt(`internalActivities.${row.internal_activity_key}`)
+                                  : "—"))
+                              : (row.project_name ?? "—")}
                             {row.task_title ? (
                               <span className="text-muted-foreground"> · {row.task_title}</span>
+                            ) : null}
+                            {row.entry_type === "internal" && (row.client_name || row.lead_name) ? (
+                              <span className="text-muted-foreground">
+                                {" "}
+                                · {row.client_name ?? row.lead_name}
+                              </span>
                             ) : null}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
                             {row.member_name ?? "—"} · {date(row.started_at)}
-                            {row.billable ? ` · ${t("drill.billable")}` : ""}
+                            {row.entry_type === "internal"
+                              ? ` · ${tt("badges.internal")}`
+                              : row.billable
+                                ? ` · ${t("drill.billable")}`
+                                : ""}
                             {row.unbilled
                               ? ` · ${t("productivity.ageDays", { days: row.age_days })}`
                               : ""}

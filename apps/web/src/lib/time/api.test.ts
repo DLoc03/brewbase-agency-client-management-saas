@@ -60,8 +60,13 @@ describe("Time entries API (FE-047)", () => {
     } as Response);
 
     const entry = await createTimeEntry({
+      entry_type: "project",
       project_id: 5,
       task_id: null,
+      internal_activity_key: null,
+      internal_activity_category_id: null,
+      client_id: null,
+      lead_id: null,
       started_at: "2026-12-12T09:00:00.000Z",
       ended_at: "2026-12-12T10:00:00.000Z",
       billable: true,
@@ -72,6 +77,36 @@ describe("Time entries API (FE-047)", () => {
       "/api/time-entries",
       expect.objectContaining({ method: "POST" })
     );
+  });
+
+  it("creates an internal entry without a project (Lat 2)", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: async () => ({ data: { id: 3, entry_type: "internal", duration_minutes: 1200 } }),
+    } as Response);
+
+    const entry = await createTimeEntry({
+      entry_type: "internal",
+      project_id: null,
+      task_id: null,
+      internal_activity_key: "accounting",
+      internal_activity_category_id: null,
+      client_id: 7,
+      lead_id: null,
+      started_at: "2026-12-22T01:00:00.000Z",
+      ended_at: "2026-12-22T21:00:00.000Z",
+      billable: false,
+      note: "Month-end closing",
+    });
+    expect(entry.id).toBe(3);
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string);
+    expect(body).toMatchObject({
+      entry_type: "internal",
+      project_id: null,
+      internal_activity_key: "accounting",
+      billable: false,
+    });
   });
 
   it("updates and deletes an entry", async () => {

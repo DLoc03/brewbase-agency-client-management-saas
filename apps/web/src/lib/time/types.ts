@@ -1,9 +1,17 @@
+export type TimeEntryType = "project" | "internal";
+
 export interface TimeEntry {
   id: number;
   membership_id: number;
+  entry_type: TimeEntryType;
   member: { id: number; name: string; email: string } | null;
   project: { id: number; name: string } | null;
   task: { id: number; title: string } | null;
+  /** Lat 2 internal time: standard activity key XOR custom category. */
+  internal_activity_key: string | null;
+  internal_activity_category: { id: number; name: string; is_active: boolean } | null;
+  client: { id: number; name: string } | null;
+  lead: { id: number; name: string; company_name: string | null } | null;
   started_at: string;
   ended_at: string;
   duration_minutes: number;
@@ -13,6 +21,7 @@ export interface TimeEntry {
   billed: boolean;
   edited_by: number | null;
   edited_at: string | null;
+  edit_reason: string | null;
   original_started_at: string | null;
   original_ended_at: string | null;
   original_duration_minutes: number | null;
@@ -24,6 +33,21 @@ export interface TimeEntryTotals {
   total_minutes: number;
   billable_minutes: number;
   non_billable_minutes: number;
+  project_billable_minutes: number;
+  project_non_billable_minutes: number;
+  internal_minutes: number;
+}
+
+export interface InternalActivityCategory {
+  id: number;
+  name: string;
+  is_active: boolean;
+}
+
+export interface InternalActivityCatalogue {
+  standard: string[];
+  custom: InternalActivityCategory[];
+  can_manage: boolean;
 }
 
 export interface TimeEntryPage {
@@ -33,12 +57,18 @@ export interface TimeEntryPage {
 }
 
 export interface TimeEntryPayload {
-  project_id: number;
+  entry_type: TimeEntryType;
+  project_id: number | null;
   task_id: number | null;
+  internal_activity_key: string | null;
+  internal_activity_category_id: number | null;
+  client_id: number | null;
+  lead_id: number | null;
   started_at: string;
   ended_at: string;
   billable: boolean;
   note: string | null;
+  edit_reason?: string | null;
 }
 
 /** RC-2 (BE-029): member hourly rates — Owner-only payload. */

@@ -1,71 +1,67 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
-import { formatMinutes, getProjectEstimateHistory, getProjectProfitability } from "@/lib/time/api";
+import { formatMinutes, getProjectEstimateHistory } from "@/lib/time/api";
 import { updateProject } from "@/lib/projects/api";
 import type { ProjectEstimateHistoryRow, ProjectProfitability } from "@/lib/time/types";
 
 /**
- * Project profitability section (FE-049, DEC-041 RC-3). The UI
- * renders exactly what the API returns: the Owner payload carries
- * the money block, a Project Manager payload carries hours only —
- * the section never second-guesses permissions.
+ * Project hours/profitability sections (FE-049, DEC-041 RC-3;
+ * DEC-047 five-zone project detail). One payload, two homes:
+ * variant="hours" renders the Hours & scope zone (estimate,
+ * logged split, per-member/task hours — no money), variant=
+ * "money" renders the Finance-zone profit block (Owner only,
+ * present only when the API sent money). The parent page owns
+ * the fetch so the health strip and both zones share one
+ * response; the UI never second-guesses permissions.
  */
 export function ProjectProfitabilitySection({
   projectId,
-  refreshKey = 0,
+  variant,
+  data,
+  loading,
+  hasLoaded,
+  error,
+  onRetry,
+  onEstimateSaved,
   canUpdateProject = false,
 }: {
   projectId: number;
+  variant: "hours" | "money";
+  data: ProjectProfitability | null;
+  loading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
+  onRetry: () => void;
+  onEstimateSaved?: () => void;
   canUpdateProject?: boolean;
-  /** Bumped by the parent after task/expense mutations so the
-   *  aggregate refetches instead of going stale until reload. */
-  refreshKey?: number;
 }) {
   const locale = useLocale();
   const t = useTranslations("Time");
 
-  const [data, setData] = useState<ProjectProfitability | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [estimateHours, setEstimateHours] = useState("");
   const [estimateReason, setEstimateReason] = useState("");
   const [estimateSaving, setEstimateSaving] = useState(false);
   const [estimateSaved, setEstimateSaved] = useState(false);
   const [history, setHistory] = useState<ProjectEstimateHistoryRow[] | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const loaded = await getProjectProfitability(projectId);
-      setData(loaded);
-      const est = loaded.hours.estimate?.project_estimated_minutes;
-      setEstimateHours(est != null ? String(est / 60) : "");
-      setHasLoaded(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("profitability.errors.loadFailed"));
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId, t]);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
-    load();
-  }, [load, refreshKey]);
+    const est = data?.hours.estimate?.project_estimated_minutes;
+    setEstimateHours(est != null ? String(est / 60) : "");
+  }, [data?.hours.estimate?.project_estimated_minutes]);
 
   const saveEstimate = async (clear: boolean) => {
     setEstimateSaving(true);
     setEstimateSaved(false);
-    setError(null);
+    setSaveError(null);
     try {
       await updateProject(projectId, {
         estimated_minutes: clear
@@ -75,10 +71,10 @@ export function ProjectProfitabilitySection({
       });
       setEstimateReason("");
       setHistory(null);
-      await load();
+      onEstimateSaved?.();
       setEstimateSaved(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("profitability.estimate.saveFailed"));
+      setSaveError(e instanceof Error ? e.message : t("profitability.estimate.saveFailed"));
     } finally {
       setEstimateSaving(false);
     }
@@ -139,24 +135,30 @@ export function ProjectProfitabilitySection({
     <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
       <div className="mb-1">
         <div className="flex min-w-0 items-center gap-2">
-          <h2 className="text-lg font-semibold">{t("profitability.title")}</h2>
+          <h2 className="text-lg font-semibold">
+            {variant === "hours" ? t("profitability.hoursTitle") : t("profitability.title")}
+          </h2>
           <HelpHint
-            topics={["profitabilityMetrics", "passThroughCosts", "projectHoursMetrics"]}
+            topics={
+              variant === "hours"
+                ? ["projectHoursMetrics"]
+                : ["profitabilityMetrics", "passThroughCosts"]
+            }
           />
         </div>
         <p className="text-sm text-muted-foreground">
-          {money
-            ? t("profitability.description")
-            : t("profitability.descriptionHours")}
+          {variant === "hours"
+            ? t("profitability.descriptionHours")
+            : t("profitability.description")}
         </p>
       </div>
 
-      {error && (
+      {(error || saveError) && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-          <span>{error}</span>
+          <span>{saveError ?? error}</span>
           <button
             type="button"
-            onClick={load}
+            onClick={onRetry}
             className="inline-flex items-center gap-1 font-medium underline"
           >
             <Icon name="refresh" className="h-4 w-4" />
@@ -184,7 +186,7 @@ export function ProjectProfitabilitySection({
           ) : (
             <div className="min-h-[240px]" />
           )
-        ) : !data ? null : data.hours.total_minutes === 0 && !money ? (
+        ) : !data ? null : variant === "money" && !money ? null : data.hours.total_minutes === 0 && variant === "money" ? (
           <div className="flex min-h-[200px] flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card/50 p-8 text-center">
             <Icon name="chart-bar" className="h-8 w-8 text-muted-foreground" />
             <h3 className="mt-3 text-base font-semibold text-foreground">
@@ -196,7 +198,7 @@ export function ProjectProfitabilitySection({
           </div>
         ) : (
           <div className="space-y-6">
-            {money && (
+            {variant === "money" && money && (
               <>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {statCard("wallet", t("profitability.stats.totalCost"), fmt(money.total_cost))}
@@ -297,7 +299,7 @@ export function ProjectProfitabilitySection({
               </>
             )}
 
-            {data.hours.estimate && (
+            {variant === "hours" && data.hours.estimate && (
               <div className="rounded-card bg-slate-50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-semibold">{t("profitability.estimate.title")}</h3>
@@ -473,6 +475,8 @@ export function ProjectProfitabilitySection({
               </div>
             )}
 
+            {variant === "hours" && (
+              <>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {statCard("clock", t("profitability.fields.hoursTotal"), formatMinutes(data.hours.total_minutes))}
               {statCard("check", t("profitability.fields.hoursBillable"), formatMinutes(data.hours.billable_minutes))}
@@ -601,6 +605,8 @@ export function ProjectProfitabilitySection({
                   ))}
                 </div>
               </div>
+            )}
+              </>
             )}
           </div>
         )}

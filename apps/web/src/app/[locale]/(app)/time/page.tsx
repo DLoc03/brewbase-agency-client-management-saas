@@ -13,6 +13,8 @@ import { Select } from "@/components/ui/Select";
 import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { TimeEntryDialog } from "@/components/time/TimeEntryDialog";
+import { InternalActivitiesDialog } from "@/components/time/InternalActivitiesDialog";
+import { internalActivityLabel } from "@/lib/time/activity";
 import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { listProjects, listTasks } from "@/lib/projects/api";
@@ -49,11 +51,15 @@ export default function TimePage() {
   const [filterTask, setFilterTask] = useState("");
   const [filterMember, setFilterMember] = useState("");
   const [filterBillable, setFilterBillable] = useState("");
+  const [filterType, setFilterType] = useState("");
   const [filterFrom, setFilterFrom] = useState("");
   const [filterTo, setFilterTo] = useState("");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<TimeEntry | null>(null);
+  const [activitiesOpen, setActivitiesOpen] = useState(false);
+  const [deleteReasonEntry, setDeleteReasonEntry] = useState<TimeEntry | null>(null);
+  const [deleteReason, setDeleteReason] = useState("");
 
   useEffect(() => {
     if (!isLoading && !session) router.replace("/login");
@@ -82,6 +88,7 @@ export default function TimePage() {
         task_id: filterTask || undefined,
         membership_id: filterMember || undefined,
         billable: filterBillable || undefined,
+        entry_type: filterType || undefined,
         from: filterFrom || undefined,
         to: filterTo || undefined,
         page,
@@ -99,7 +106,7 @@ export default function TimePage() {
     } finally {
       setLoading(false);
     }
-  }, [filterProject, filterTask, filterMember, filterBillable, filterFrom, filterTo, page, perPage, t]);
+  }, [filterProject, filterTask, filterMember, filterBillable, filterType, filterFrom, filterTo, page, perPage, t]);
 
   useEffect(() => {
     if (session) load();
@@ -109,7 +116,27 @@ export default function TimePage() {
 
   const resetPage = () => setPage(1);
 
+  const roles = session?.user.roles ?? [];
+  const isOwnerAdmin = roles.includes("agency_owner") || roles.includes("admin");
+  const seesWholeTeam = isOwnerAdmin || roles.includes("project_manager");
+  const canManageActivities =
+    !!session?.user.permissions.includes("time.activities.manage");
+  // Lat 2: someone else's internal entry is Owner/Admin-only
+  // (with a reason); project entries keep the RC-1 team scope.
+  const canMutate = (entry: TimeEntry) => {
+    if (entry.member?.id === session?.user.id) return true;
+    if (entry.entry_type === "internal") return isOwnerAdmin;
+    return seesWholeTeam;
+  };
+  const needsDeleteReason = (entry: TimeEntry) =>
+    entry.entry_type === "internal" && entry.member?.id !== session?.user.id;
+
   const handleDelete = async (entry: TimeEntry) => {
+    if (needsDeleteReason(entry)) {
+      setDeleteReason("");
+      setDeleteReasonEntry(entry);
+      return;
+    }
     if (!(await confirmAction(t("confirmDelete"), { intent: "delete" }))) return;
     try {
       await deleteTimeEntry(entry.id);
@@ -118,6 +145,25 @@ export default function TimePage() {
     } catch (e) {
       const code = (e as { code?: string }).code;
       setError(code === "TIME_ENTRY_BILLED_LOCKED" ? t("errors.billedLocked") : e instanceof Error ? e.message : t("errors.deleteFailed"));
+    }
+  };
+
+  const confirmDeleteWithReason = async () => {
+    if (!deleteReasonEntry || !deleteReason.trim()) return;
+    try {
+      await deleteTimeEntry(deleteReasonEntry.id, deleteReason.trim());
+      setDeleteReasonEntry(null);
+      setNotice(t("deleted"));
+      await load();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      setError(
+        code === "TIME_ENTRY_EDIT_REASON_REQUIRED"
+          ? t("errors.editReasonRequired")
+          : e instanceof Error
+            ? e.message
+            : t("errors.deleteFailed")
+      );
     }
   };
 
@@ -138,17 +184,29 @@ export default function TimePage() {
         </div>
         <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => {
-          setEditing(null);
-          setDialogOpen(true);
-        }}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground sm:w-auto"
-      >
-        <Icon name="clock" className="h-4 w-4" />
-        {t("actions.logTime")}
-      </button>
+      <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        {canManageActivities && (
+          <button
+            type="button"
+            onClick={() => setActivitiesOpen(true)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-accent sm:w-auto"
+          >
+            <Icon name="building-2" className="h-4 w-4" />
+            {t("actions.manageActivities")}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setDialogOpen(true);
+          }}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground sm:w-auto"
+        >
+          <Icon name="clock" className="h-4 w-4" />
+          {t("actions.logTime")}
+        </button>
+      </div>
     </div>
   );
 
@@ -193,13 +251,19 @@ export default function TimePage() {
 
   const badges = (r: TimeEntry, includeEdited = true) => (
     <span className="flex flex-wrap gap-1">
-      <span
-        className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
-          r.billable ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
-        }`}
-      >
-        {r.billable ? t("badges.billable") : t("badges.nonBillable")}
-      </span>
+      {r.entry_type === "internal" ? (
+        <span className="whitespace-nowrap rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">
+          {t("badges.internal")}
+        </span>
+      ) : (
+        <span
+          className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
+            r.billable ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
+          }`}
+        >
+          {r.billable ? t("badges.billable") : t("badges.nonBillable")}
+        </span>
+      )}
       {r.billed && (
         <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
           <Icon name="lock" className="h-3 w-3" />
@@ -211,7 +275,7 @@ export default function TimePage() {
   );
 
   const rowActions = (r: TimeEntry) =>
-    r.billed ? null : (
+    r.billed || !canMutate(r) ? null : (
       <ActionMenu
         items={[
           {
@@ -256,7 +320,7 @@ export default function TimePage() {
       )}
 
       <section className="rounded-card bg-card p-4 text-card-foreground shadow-soft sm:p-6">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">
           <Select
             value={filterProject}
             onValueChange={(v) => {
@@ -301,6 +365,20 @@ export default function TimePage() {
             ariaLabel={t("fields.member")}
           />
           <Select
+            value={filterType}
+            onValueChange={(v) => {
+              setFilterType(v);
+              resetPage();
+            }}
+            options={[
+              { value: "", label: t("filters.allTypes") },
+              { value: "project", label: t("filters.projectOnly") },
+              { value: "internal", label: t("filters.internalOnly") },
+            ]}
+            className="w-full"
+            ariaLabel={t("fields.entryType")}
+          />
+          <Select
             value={filterBillable}
             onValueChange={(v) => {
               setFilterBillable(v);
@@ -341,12 +419,13 @@ export default function TimePage() {
         </div>
 
         {totals && (
-          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {(
               [
                 [t("totals.total"), totals.total_minutes],
-                [t("totals.billable"), totals.billable_minutes],
-                [t("totals.nonBillable"), totals.non_billable_minutes],
+                [t("totals.projectBillable"), totals.project_billable_minutes],
+                [t("totals.projectNonBillable"), totals.project_non_billable_minutes],
+                [t("totals.internal"), totals.internal_minutes],
               ] as const
             ).map(([label, minutes]) => (
               <div key={label} className="rounded-lg bg-muted/40 px-4 py-3">
@@ -417,21 +496,40 @@ export default function TimePage() {
                     ),
                   },
                   {
-                    key: "project",
-                    header: t("fields.project"),
+                    key: "work",
+                    header: t("fields.workItem"),
                     width: "w-[24%]",
                     render: (r) => (
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-foreground">
-                          {r.project?.name ?? "—"}
+                      <span className="block min-w-0">
+                        <span
+                          className="block truncate font-medium text-foreground"
+                          title={
+                            r.entry_type === "internal"
+                              ? internalActivityLabel(r, (k) => t(k))
+                              : (r.task?.title ?? r.project?.name ?? undefined)
+                          }
+                        >
+                          {r.entry_type === "internal"
+                            ? internalActivityLabel(r, (k) => t(k))
+                            : (r.task?.title ?? r.project?.name ?? "—")}
                         </span>
-                        {r.task && (
+                        {r.entry_type !== "internal" && r.task && r.project && (
                           <span className="block truncate text-xs text-muted-foreground">
-                            {r.task.title}
+                            {r.project.name}
+                          </span>
+                        )}
+                        {r.entry_type === "internal" && (r.client || r.lead) && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {r.client?.name ?? r.lead?.name}
                           </span>
                         )}
                         {r.note && (
-                          <span className="block truncate text-xs text-muted-foreground">{r.note}</span>
+                          <span
+                            className="block truncate text-xs text-muted-foreground"
+                            title={r.note}
+                          >
+                            {r.note}
+                          </span>
                         )}
                       </span>
                     ),
@@ -486,14 +584,27 @@ export default function TimePage() {
                       className="h-10 w-10 shrink-0 text-sm"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">{r.project?.name ?? "—"}</p>
-                      {r.task && (
-                        <p className="truncate text-xs text-muted-foreground">{r.task.title}</p>
+                      <p className="truncate font-medium">
+                        {r.entry_type === "internal"
+                          ? internalActivityLabel(r, (k) => t(k))
+                          : (r.task?.title ?? r.project?.name ?? "—")}
+                      </p>
+                      {r.entry_type !== "internal" && r.task && r.project && (
+                        <p className="truncate text-xs text-muted-foreground">{r.project.name}</p>
+                      )}
+                      {r.entry_type === "internal" && (r.client || r.lead) && (
+                        <p className="truncate text-xs text-muted-foreground">
+                          {r.client?.name ?? r.lead?.name}
+                        </p>
                       )}
                       <p className="mt-1 text-xs text-muted-foreground">
                         {r.member?.name ?? "—"} · {fmtWhen(r.started_at)}
                       </p>
-                      {r.note && <p className="mt-1 truncate text-sm text-muted-foreground">{r.note}</p>}
+                      {r.note && (
+                        <p className="mt-1 truncate text-xs text-muted-foreground" title={r.note}>
+                          {r.note}
+                        </p>
+                      )}
                       <div className="mt-2">{badges(r)}</div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
@@ -527,12 +638,50 @@ export default function TimePage() {
         <TimeEntryDialog
           entry={editing}
           projects={projects}
+          currentUserId={session.user.id}
           onClose={() => setDialogOpen(false)}
           onSaved={() => {
             setNotice(t("saved"));
             load();
           }}
         />
+      )}
+      {activitiesOpen && (
+        <InternalActivitiesDialog onClose={() => setActivitiesOpen(false)} />
+      )}
+      {deleteReasonEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-soft-lg">
+            <h2 className="text-lg font-semibold">{t("deleteReason.title")}</h2>
+            <p className="text-sm text-muted-foreground">{t("deleteReason.description")}</p>
+            <input
+              type="text"
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              placeholder={t("placeholders.editReason")}
+              maxLength={500}
+              className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+            />
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeleteReasonEntry(null)}
+                className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2 text-sm"
+              >
+                {t("actions.cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={!deleteReason.trim()}
+                onClick={confirmDeleteWithReason}
+                className="inline-flex items-center justify-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-2 text-sm font-medium text-red-700 disabled:opacity-50"
+              >
+                <Icon name="trash-2" className="h-4 w-4" />
+                {t("actions.delete")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

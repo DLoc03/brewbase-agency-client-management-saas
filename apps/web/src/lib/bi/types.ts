@@ -178,7 +178,19 @@ export type HourFigures = {
   logged_minutes: number;
   billable_minutes: number;
   non_billable_minutes: number;
+  /** Lat 2 three-way split: project billable / project
+   *  non-billable / internal (never folded into non-billable). */
+  project_billable_minutes: number;
+  project_non_billable_minutes: number;
+  internal_minutes: number;
   billable_ratio_percent: number | null;
+};
+
+/** Owner-only internal operating cost; absent for other roles. */
+export type InternalCostFigures = {
+  internal_cost?: string;
+  internal_missing_snapshot_minutes?: number;
+  internal_cost_complete?: boolean;
 };
 
 export type CommittedWeek = {
@@ -192,7 +204,7 @@ export type CommittedWeek = {
   status: "available" | "busy" | "overloaded";
 };
 
-export type ProductivityPersonRow = HourFigures & {
+export type ProductivityPersonRow = HourFigures & InternalCostFigures & {
   membership_id: number;
   user_id: number;
   name: string;
@@ -212,7 +224,7 @@ export type ProductivityPersonRow = HourFigures & {
   unbilled_missing_rate_minutes?: number;
 };
 
-export type ProductivityTotals = HourFigures & {
+export type ProductivityTotals = HourFigures & InternalCostFigures & {
   period_capacity_minutes: number | null;
   capacity_utilization_percent: number | null;
   unbilled_minutes: number;
@@ -237,10 +249,13 @@ export type ProductivityPeople = {
     open_tasks_missing_estimate: number;
     entries_on_done_or_closed_minutes: number;
     entries_on_done_or_closed_entries: number;
+    internal_minutes: number;
+    internal_missing_snapshot_minutes: number;
+    internal_missing_snapshot_entries: number;
   };
 };
 
-export type ProductivityTeamRow = HourFigures & {
+export type ProductivityTeamRow = HourFigures & InternalCostFigures & {
   team_id: number;
   team_name: string;
   member_count: number;
@@ -306,10 +321,18 @@ export type ProductivityDrillEntry = {
   id: number;
   user_id: number | null;
   member_name: string | null;
-  project_id: number;
+  project_id: number | null;
   project_name: string | null;
   task_id: number | null;
   task_title: string | null;
+  entry_type: "project" | "internal";
+  internal_activity_key: string | null;
+  internal_activity_category_id: number | null;
+  internal_activity_category_name: string | null;
+  client_id: number | null;
+  client_name: string | null;
+  lead_id: number | null;
+  lead_name: string | null;
   started_at: string | null;
   duration_minutes: number;
   billable: boolean;

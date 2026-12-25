@@ -72,7 +72,7 @@ Approved by the project owner on 2026-11-22 (DEC-016). This contract is the sing
 
 - A project is a billable entity (it feeds Invoices in Group 5), so `projects.delete` is **Owner only** — as strict as `clients.delete` (DEC-009.5), stricter than `leads.delete` (Owner + Admin) because a lead is worth less.
 - Sales Manager is view-only (needs to see projects for the lead → client → project handover); Accountant is view-only (serves invoices/budget later).
-- Deleting a project: soft delete, and soft-delete all of its milestones/tasks/comments/checklist items with it (no hard delete, no restore in the MVP).
+- Deleting a project: soft delete, and soft-delete all of its milestones/tasks/comments/checklist items with it (no hard delete, no restore in the MVP). The request must carry `confirmation_name` equal to the exact project name (typed-confirmation guard, 2026-12-24); a missing or mismatched name answers 422 and deletes nothing.
 
 ## 4. Progress & timeline rules
 
@@ -88,7 +88,7 @@ Approved by the project owner on 2026-11-22 (DEC-016). This contract is the sing
 2. `POST /projects`
 3. `GET /projects/{id}` — detail: project + client + manager + counts (tasks/milestones) + progress %.
 4. `PATCH /projects/{id}`
-5. `DELETE /projects/{id}` — soft delete + soft cascade (§3).
+5. `DELETE /projects/{id}` — soft delete + soft cascade (§3); body `{confirmation_name}` must equal the exact project name.
 6. `GET /projects/{id}/timeline` — milestones + tasks with deadlines, ordered by date (§4).
 7. `GET/POST /projects/{id}/members`, `DELETE /projects/{id}/members/{userId}` — assign/remove members (permission projects.members.manage).
 

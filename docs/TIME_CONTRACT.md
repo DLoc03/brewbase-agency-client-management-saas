@@ -26,8 +26,9 @@ agency-level operating costs.
 - `id`, `agency_id` (BelongsToAgency, DEC-018 fail-closed scope).
 - `membership_id` — the staff membership that did the work; always
   the caller's own membership at creation (never client input).
-- `project_id` (required), `task_id` (nullable; must belong to the
-  same project when set).
+- `project_id` (required for project entries, null for internal
+  entries since Lat 2 — see §11), `task_id` (nullable; must belong
+  to the same project when set).
 - `started_at`, `ended_at` (both required; ended after started; one
   entry covers at most 24 hours), `duration_minutes` (computed
   server-side from the interval, exact minutes).
@@ -53,9 +54,11 @@ agency-level operating costs.
 
 Recording and correcting **own** entries needs only `time.view`.
 Scope is decided in the API by role, like workload: Owner/Admin/PM
-see and may correct the whole team's entries; every other staff
-role sees and touches only their own (another member's entry reads
-as 404, mutation answers 403 `FORBIDDEN`).
+see and may correct the whole team's project entries; every other
+staff role sees and touches only their own (another member's entry
+reads as 404, mutation answers 403 `FORBIDDEN`). Internal entries
+follow the stricter Lat 2 rule in §11 (Owner/Admin only, with a
+reason).
 
 ## 4. Endpoints
 
@@ -187,9 +190,11 @@ surface missing snapshots instead of counting them as zero.
 - `GET /projects/{project}/profitability` (`projects.view` route;
   controller gates the payload). Owner (via
   `projects.profitability.view`, held by no non-Owner role this
-  round) receives `hours` + `money`; a Project Manager receives
-  `hours` only, with no money keys present; every other role is
-  refused 403.
+  round) receives `hours` + `money`; Admin, Project Manager and
+  Accountant receive `hours` only (all members), a Team Member who
+  belongs to the project receives `hours` with `by_member` cut to
+  their own row, and Sales is refused 403 (DEC-047). No money keys
+  are present for anyone but the Owner.
 - `hours`: total/billable/non-billable minutes, summed task
   estimate, per-member and per-task (estimate vs logged) rows.
 - `money` (base currency): `budget`, `invoiced_total` (issued
@@ -328,3 +333,46 @@ name in FE-051).
   in project figures immediately and the missing-snapshot warning
   drops; Time-to-Billing is untouched unless `include_billable`
   fills a missing billable snapshot from the same source.
+
+## 11. Lat 2 scope (BI-102) — Internal time (DEC-045, DEC-047)
+
+- `time_entries.entry_type` is `project` (default, all pre-Lat-2
+  rows) or `internal`. An internal entry has no project and no
+  task, is never billable (`billable=false`, no billable-rate
+  snapshot, never invoiceable, never in unbilled/project-profit
+  figures — even when linked to a client), and always copies the
+  cost-rate snapshot like project time. Missing snapshot is
+  reported as missing minutes with the cost flagged incomplete,
+  never as zero cost.
+- Exactly one activity: a standard key (`sales`, `client_care`,
+  `accounting`, `administration`, `training`, `internal_meeting`,
+  `support`, `other` — labels localized in the web app) or an
+  agency-defined `internal_activity_categories` row. Custom
+  categories are deactivated, never deleted, so old entries keep
+  their label; an inactive category cannot be picked for new or
+  changed entries but stays on entries that already carry it.
+  Managing categories needs `time.activities.manage`
+  (Owner/Admin); the catalogue endpoint
+  `GET /time-entries/internal-activities` needs only `time.view`.
+- Optional `client_id` / `lead_id` link records whose sale or care
+  the work served. The link attributes effort (BI client filter
+  includes it) but never becomes project cost or reduces project
+  profit; allocation into project profit needs its own decision.
+- Everyone records and edits their own internal time. Editing or
+  deleting another member's internal entry is Owner/Admin only and
+  requires `edit_reason` (422 `TIME_ENTRY_EDIT_REASON_REQUIRED`);
+  the reason is stored on the entry and a workspace audit row is
+  written (`time_entry.internal_edited_by_other` /
+  `time_entry.internal_deleted_by_other`). Project entries keep
+  the RC-1 correction scope above. Converting an unbilled entry
+  between project and internal is allowed when the full target
+  shape is sent; converting to internal clears the billable-rate
+  snapshot.
+- List filters gain `entry_type`, `activity` (standard key or
+  `custom:<id>`), `client_id`, `lead_id`; totals split into
+  project billable / project non-billable / internal minutes.
+  Entry payloads carry the activity, linked client/lead and edit
+  reason, and still never carry rates or money.
+- Worked example: an Accountant logs 20h of `accounting` at a cost
+  snapshot of 18/h → 360 of internal operating cost in BI-2,
+  project profit unchanged.

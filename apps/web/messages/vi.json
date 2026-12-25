@@ -21,6 +21,9 @@
       "delete": "Xóa",
       "revoke": "Thu hồi"
     },
+    "confirm": {
+      "typeToConfirm": "Nhập đúng \"{text}\" để xác nhận"
+    },
     "forbidden": {
       "title": "Bạn không có quyền truy cập trang này",
       "body": "Vai trò hiện tại của bạn không có quyền xem mục này. Nếu cho rằng đây là nhầm lẫn, hãy liên hệ chủ không gian làm việc.",
@@ -758,7 +761,27 @@
       "noMilestones": "Chưa có cột mốc.",
       "noTasks": "Chưa có công việc.",
       "progressWarning": "Vẫn còn công việc chưa hoàn thành.",
-      "budgetReconciliation": "Đối soát ngân sách"
+      "budgetReconciliation": "Đối soát ngân sách",
+      "zones": {
+        "overview": "Tổng quan",
+        "work": "Công việc",
+        "hoursScope": "Giờ & phạm vi",
+        "client": "Khách hàng",
+        "finance": "Tài chính",
+        "anchorLabel": "Các vùng của dự án"
+      },
+      "health": {
+        "progress": "Tiến độ",
+        "hours": "Giờ đã ghi",
+        "hoursValue": "{logged} / {estimated} ({percent}%)",
+        "hoursNoEstimate": "{logged} · chưa đặt dự kiến",
+        "dueDate": "Hạn",
+        "nextMilestone": "Milestone kế tiếp",
+        "pendingApprovals": "Phê duyệt đang chờ",
+        "budgetRemaining": "Ngân sách còn lại",
+        "invoiced": "Đã xuất hoá đơn",
+        "none": "Không có"
+      }
     },
     "task": {
       "title": "Công việc",
@@ -1681,7 +1704,10 @@
         "capacityUse": "Mức dùng sức chứa",
         "committedWeek": "Cam kết tuần này",
         "unbilled": "Giờ chưa xuất hoá đơn",
-        "billableSplit": "Tính phí {billable} · Không tính phí {nonBillable}",
+        "billableSplit": "Dự án tính phí {billable} · Dự án không tính phí {nonBillable} · Nội bộ {internal}",
+        "internal": "Giờ nội bộ",
+        "internalCost": "Chi phí vận hành {value}",
+        "internalMissing": "{duration} thiếu snapshot",
         "capacityOf": "trên quỹ {capacity}",
         "capacityHidden": "lọc theo dự án/khách nên không hiện mức dùng",
         "unbilledValue": "Giá trị ước tính {value}"
@@ -1738,7 +1764,8 @@
         "noEntries": "{count} thành viên đang hoạt động không có bản ghi giờ trong kỳ — có thể nghỉ, việc không ghi hoặc quên ghi.",
         "zeroCapacity": "{count} thành viên sức chứa tuần bằng 0.",
         "missingEstimate": "{count} task đang mở thiếu ước lượng giờ nên giờ cam kết đang bị tính thấp hơn thật.",
-        "closedWork": "{duration} ({count} bản ghi) ghi vào task đã hoàn thành hoặc dự án đã đóng — rà soát kỷ luật ghi giờ."
+        "closedWork": "{duration} ({count} bản ghi) ghi vào task đã hoàn thành hoặc dự án đã đóng — rà soát kỷ luật ghi giờ.",
+        "internalMissingSnapshot": "{duration} ({count} bản ghi nội bộ) thiếu snapshot chi phí — chi phí vận hành nội bộ chưa đầy đủ, không phải bằng 0."
       }
     },
     "approvals": {
@@ -2006,7 +2033,7 @@
   },
   "Time": {
     "title": "Giờ công",
-    "subtitle": "Ghi giờ nhập tay theo dự án và tác vụ. Estimate so với giờ thực tế nuôi màn hình lợi nhuận sau này.",
+    "subtitle": "Ghi giờ dự án và giờ nội bộ nhập tay. Giờ nội bộ là chi phí vận hành, không tính phí khách hàng.",
     "actions": {
       "logTime": "Ghi giờ",
       "edit": "Sửa",
@@ -2014,7 +2041,8 @@
       "cancel": "Huỷ",
       "save": "Lưu",
       "retry": "Thử lại",
-      "clearFilters": "Xoá bộ lọc"
+      "clearFilters": "Xoá bộ lọc",
+      "manageActivities": "Hoạt động nội bộ"
     },
     "fields": {
       "project": "Dự án",
@@ -2026,12 +2054,22 @@
       "billable": "Tính phí",
       "note": "Ghi chú",
       "date": "Ngày",
-      "status": "Trạng thái"
+      "status": "Trạng thái",
+      "entryType": "Loại giờ",
+      "activity": "Hoạt động nội bộ",
+      "client": "Khách hàng gắn kèm (tuỳ chọn)",
+      "lead": "Lead gắn kèm (tuỳ chọn)",
+      "editReason": "Lý do sửa bản ghi của thành viên khác",
+      "workItem": "Công việc"
     },
     "placeholders": {
       "project": "Chọn dự án",
       "task": "Không gắn tác vụ",
-      "note": "Bạn đã làm gì?"
+      "note": "Bạn đã làm gì?",
+      "activity": "Chọn hoạt động",
+      "noClient": "Không gắn khách hàng",
+      "noLead": "Không gắn lead",
+      "editReason": "Vì sao bản ghi này cần sửa?"
     },
     "filters": {
       "allProjects": "Mọi dự án",
@@ -2041,24 +2079,35 @@
       "billableOnly": "Chỉ tính phí",
       "nonBillableOnly": "Chỉ không tính phí",
       "from": "Từ ngày",
-      "to": "Đến ngày"
+      "to": "Đến ngày",
+      "allTypes": "Dự án + nội bộ",
+      "projectOnly": "Chỉ giờ dự án",
+      "internalOnly": "Chỉ giờ nội bộ"
     },
     "totals": {
       "total": "Tổng",
       "billable": "Tính phí",
-      "nonBillable": "Không tính phí"
+      "nonBillable": "Không tính phí",
+      "projectBillable": "Dự án tính phí",
+      "projectNonBillable": "Dự án không tính phí",
+      "internal": "Nội bộ"
     },
     "badges": {
       "billable": "Tính phí",
       "nonBillable": "Không tính phí",
       "billed": "Đã billed · khoá",
-      "edited": "Đã sửa"
+      "edited": "Đã sửa",
+      "internal": "Nội bộ"
     },
     "dialog": {
       "createTitle": "Ghi giờ",
       "editTitle": "Sửa bản ghi giờ",
       "editedTrace": "Gốc {duration} · đã sửa {when}",
-      "billedLocked": "Bản ghi này đã billed và bị khoá."
+      "billedLocked": "Bản ghi này đã billed và bị khoá.",
+      "modeProject": "Giờ dự án",
+      "modeInternal": "Giờ nội bộ",
+      "internalNote": "Giờ nội bộ không thuộc dự án và không tính phí khách. Gắn khách hàng/lead chỉ để quy thuộc công sức, không biến thành chi phí dự án.",
+      "editReasonNote": "Lý do được lưu trên bản ghi và trong nhật ký kiểm toán của workspace."
     },
     "empty": {
       "title": "Chưa có bản ghi giờ nào",
@@ -2074,7 +2123,10 @@
       "projectRequired": "Hãy chọn dự án.",
       "intervalInvalid": "Giờ kết thúc phải sau giờ bắt đầu, trong vòng 24 giờ.",
       "billedLocked": "Bản ghi này đã billed, không sửa được.",
-      "crossTenant": "Dự án hoặc tác vụ đã chọn không thuộc workspace này."
+      "crossTenant": "Dự án hoặc tác vụ đã chọn không thuộc workspace này.",
+      "activityRequired": "Hãy chọn hoạt động nội bộ.",
+      "editReasonRequired": "Cần ghi lý do khi sửa giờ nội bộ của thành viên khác.",
+      "forbiddenOther": "Chỉ Chủ agency hoặc Quản trị viên mới sửa được giờ nội bộ của thành viên khác."
     },
     "tabs": {
       "entries": "Bản ghi giờ",
@@ -2232,6 +2284,7 @@
     },
     "profitability": {
       "title": "Lợi nhuận dự án",
+      "hoursTitle": "Giờ & phạm vi",
       "description": "Chi phí giờ và chi nội bộ so với ngân sách, đã xuất hoá đơn và đã thu.",
       "descriptionHours": "Giờ đã ghi so với estimate của các task trong dự án.",
       "stats": {
@@ -2274,35 +2327,35 @@
       "profitIncomplete": "Lợi nhuận chưa đầy đủ",
       "unbilledWarning": "Còn {duration} giờ tính phí ({timeValue}) và {expenses} chi hộ chưa liên kết dòng hoá đơn. Hoá đơn tạo tay không tự nhận các bản ghi này, nên chúng vẫn có thể bị xuất hoá đơn lần nữa.",
       "estimate": {
-              "title": "Tổng giờ dự kiến dự án",
-              "description": "Giờ cam kết cấp dự án so với giờ đã ghi và tổng estimate task.",
-              "notSet": "Chưa đặt giờ dự kiến",
-              "notSetNote": "Dự án chưa có tổng giờ cam kết nên chưa cảnh báo vượt phạm vi được. Đặt giờ dự kiến để theo dõi.",
-              "estimated": "Giờ dự kiến",
-              "remaining": "Còn lại",
-              "used": "Đã dùng",
-              "taskEstimate": "Tổng estimate task",
-              "tasksMissingEstimate": "{count} task chưa có estimate",
-              "forecast": "Dự báo tổng giờ theo nhịp hiện tại",
-              "forecastNote": "Ước tính từ giờ đã ghi và tiến độ hoàn thành task {progress}%.",
-              "scopeCreep": "Dự báo vượt giờ dự kiến {duration} nếu giữ nhịp hiện tại — nguy cơ phình phạm vi.",
-              "warning80": "Đã dùng từ 80% giờ dự kiến.",
-              "over100": "Đã vượt tổng giờ dự kiến.",
-              "onTrack": "Trong giờ dự kiến",
-              "edit": "Đặt / sửa giờ dự kiến",
-              "hoursLabel": "Tổng giờ dự kiến (giờ)",
-              "hoursPlaceholder": "VD: 100",
-              "reasonLabel": "Lý do thay đổi",
-              "reasonPlaceholder": "VD: Khách bổ sung phạm vi",
-              "save": "Lưu giờ dự kiến",
-              "clear": "Xoá giờ dự kiến",
-              "saved": "Đã lưu giờ dự kiến.",
-              "history": "Lịch sử thay đổi",
-              "historyEmpty": "Chưa có thay đổi nào.",
-              "historyChange": "{old} → {new}",
-              "notSetValue": "Chưa đặt",
-              "loadHistoryFailed": "Không tải được lịch sử giờ dự kiến.",
-              "saveFailed": "Không lưu được giờ dự kiến."
+        "title": "Tổng giờ dự kiến dự án",
+        "description": "Giờ cam kết cấp dự án so với giờ đã ghi và tổng estimate task.",
+        "notSet": "Chưa đặt giờ dự kiến",
+        "notSetNote": "Dự án chưa có tổng giờ cam kết nên chưa cảnh báo vượt phạm vi được. Đặt giờ dự kiến để theo dõi.",
+        "estimated": "Giờ dự kiến",
+        "remaining": "Còn lại",
+        "used": "Đã dùng",
+        "taskEstimate": "Tổng estimate task",
+        "tasksMissingEstimate": "{count} task chưa có estimate",
+        "forecast": "Dự báo tổng giờ theo nhịp hiện tại",
+        "forecastNote": "Ước tính từ giờ đã ghi và tiến độ hoàn thành task {progress}%.",
+        "scopeCreep": "Dự báo vượt giờ dự kiến {duration} nếu giữ nhịp hiện tại — nguy cơ phình phạm vi.",
+        "warning80": "Đã dùng từ 80% giờ dự kiến.",
+        "over100": "Đã vượt tổng giờ dự kiến.",
+        "onTrack": "Trong giờ dự kiến",
+        "edit": "Đặt / sửa giờ dự kiến",
+        "hoursLabel": "Tổng giờ dự kiến (giờ)",
+        "hoursPlaceholder": "VD: 100",
+        "reasonLabel": "Lý do thay đổi",
+        "reasonPlaceholder": "VD: Khách bổ sung phạm vi",
+        "save": "Lưu giờ dự kiến",
+        "clear": "Xoá giờ dự kiến",
+        "saved": "Đã lưu giờ dự kiến.",
+        "history": "Lịch sử thay đổi",
+        "historyEmpty": "Chưa có thay đổi nào.",
+        "historyChange": "{old} → {new}",
+        "notSetValue": "Chưa đặt",
+        "loadHistoryFailed": "Không tải được lịch sử giờ dự kiến.",
+        "saveFailed": "Không lưu được giờ dự kiến."
       }
     },
     "billing": {
@@ -2450,6 +2503,36 @@
         "crossTenant": "Một bản ghi đã chọn không thuộc agency này. Hãy tải lại và thử lại.",
         "nothingSelected": "Hãy chọn ít nhất một bản ghi trước."
       }
+    },
+    "internalActivities": {
+      "sales": "Bán hàng",
+      "client_care": "Chăm sóc khách",
+      "accounting": "Kế toán",
+      "administration": "Quản trị",
+      "training": "Đào tạo",
+      "internal_meeting": "Họp nội bộ",
+      "support": "Hỗ trợ",
+      "other": "Khác"
+    },
+    "activities": {
+      "title": "Hoạt động nội bộ",
+      "description": "Danh mục chuẩn dùng chung cho mọi workspace. Thêm mục riêng cho giờ nội bộ của agency; tắt một mục vẫn giữ nhãn trên bản ghi cũ nhưng ẩn khỏi ô chọn.",
+      "standard": "Danh mục chuẩn",
+      "custom": "Mục riêng của agency",
+      "emptyCustom": "Chưa có mục riêng nào.",
+      "addLabel": "Mục mới",
+      "addPlaceholder": "Ví dụ: Tuyển dụng",
+      "add": "Thêm",
+      "deactivate": "Tắt",
+      "activate": "Bật lại",
+      "errors": {
+        "loadFailed": "Không tải được danh mục hoạt động nội bộ.",
+        "saveFailed": "Không lưu được mục này. Tên có thể đã tồn tại."
+      }
+    },
+    "deleteReason": {
+      "title": "Xoá giờ nội bộ của thành viên khác",
+      "description": "Xoá giờ nội bộ do người khác ghi cần lý do. Lý do được giữ trong nhật ký kiểm toán của workspace."
     }
   },
   "Platform": {

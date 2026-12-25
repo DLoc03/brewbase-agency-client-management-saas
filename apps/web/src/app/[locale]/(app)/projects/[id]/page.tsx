@@ -13,7 +13,8 @@ import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { priorityBadgeClass, statusBadgeClass } from "@/lib/status-colors";
 import { formatMoney } from "@/lib/currency";
-import { formatMinutes } from "@/lib/time/api";
+import { formatMinutes, getProjectProfitability } from "@/lib/time/api";
+import type { ProjectProfitability } from "@/lib/time/types";
 import { Avatar } from "@/components/ui/Avatar";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { ProjectExpensesSection } from "@/components/projects/ProjectExpensesSection";
@@ -134,6 +135,13 @@ export default function ProjectDetailPage() {
   // (task create/delete, expense save/delete) so the section
   // refetches instead of showing stale totals until a page reload.
   const [profitabilityRefresh, setProfitabilityRefresh] = useState(0);
+  // DEC-047: the page owns the profitability fetch once; the health
+  // strip, Hours & scope zone and Finance zone all read it.
+  const [profitability, setProfitability] = useState<ProjectProfitability | null>(null);
+  const [profitabilityLoading, setProfitabilityLoading] = useState(true);
+  const [profitabilityLoaded, setProfitabilityLoaded] = useState(false);
+  const [profitabilityError, setProfitabilityError] = useState<string | null>(null);
+  const [activeZone, setActiveZone] = useState("zone-overview");
   const [forbidden, setForbidden] = useState(false);
 
   // Client Portal (FE-023)
@@ -352,9 +360,77 @@ export default function ProjectDetailPage() {
   const canManageExpenses = !!session?.user.permissions.includes("expenses.manage");
   // RC-4 (FE-050): time-to-billing behind invoices.create (DEC-041).
   const canCreateInvoice = !!session?.user.permissions.includes("invoices.create");
-  const canViewProfitability =
-    !!session?.user.permissions.includes("projects.profitability.view") ||
-    !!session?.user.roles.includes("project_manager");
+  const canViewProfitability = !!session?.user.permissions.includes("projects.profitability.view");
+  // DEC-047 five-zone layout. Zone visibility follows the server
+  // gates: hours for Owner/Admin/PM/Accountant/Member (Sales gets
+  // 403 from the profitability endpoint), budget reconciliation
+  // behind projects.finance.view, profit money Owner-only. A zone
+  // the role cannot see is not rendered and not in the anchor bar.
+  const roles = session?.user.roles ?? [];
+  const canViewHours = roles.some((r) =>
+    ["agency_owner", "admin", "project_manager", "accountant", "team_member"].includes(r)
+  );
+  const canViewFinance = !!session?.user.permissions.includes("projects.finance.view");
+  const canViewClientZone = roles.some((r) =>
+    ["agency_owner", "admin", "project_manager", "team_member"].includes(r)
+  );
+  const showFinanceZone = canViewFinance || canViewProfitability || canViewExpenses || canCreateInvoice;
+  const zones = [
+    { id: "zone-overview", label: t("detail.zones.overview"), visible: true },
+    { id: "zone-work", label: t("detail.zones.work"), visible: true },
+    { id: "zone-hours", label: t("detail.zones.hoursScope"), visible: canViewHours },
+    { id: "zone-client", label: t("detail.zones.client"), visible: canViewClientZone },
+    { id: "zone-finance", label: t("detail.zones.finance"), visible: showFinanceZone },
+  ].filter((z) => z.visible);
+
+  useEffect(() => {
+    if (!session || !canViewHours) {
+      setProfitabilityLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setProfitabilityLoading(true);
+    getProjectProfitability(id)
+      .then((data) => {
+        if (cancelled) return;
+        setProfitability(data);
+        setProfitabilityError(null);
+        setProfitabilityLoaded(true);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setProfitabilityError(e instanceof Error ? e.message : t("errors.loadFailed"));
+      })
+      .finally(() => {
+        if (!cancelled) setProfitabilityLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, id, canViewHours, profitabilityRefresh]);
+
+  // Anchor bar: highlight the zone currently under the sticky bars.
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveZone(entry.target.id);
+        }
+      },
+      { rootMargin: "-96px 0px -60% 0px" }
+    );
+    zones.forEach((z) => {
+      const el = document.getElementById(z.id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [zones.map((z) => z.id).join(","), project?.id]);
+
+  const scrollToZone = (zoneId: string) => {
+    document.getElementById(zoneId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const currency = session?.agency.base_currency || "USD";
   // FIX-021 (option A): surface which teams currently contribute members.
   const teamNameFor = (teamId: number) =>
@@ -622,6 +698,19 @@ export default function ProjectDetailPage() {
           </div>
           <Skeleton className="h-6 w-20 rounded-full" />
         </div>
+        <section className="flex flex-wrap gap-x-8 gap-y-3 rounded-card bg-card p-4 shadow-soft">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="space-y-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-5 w-24" />
+            </div>
+          ))}
+        </section>
+        <div className="flex gap-1 rounded-card bg-card px-2 py-2 shadow-soft">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <Skeleton key={i} className="h-8 w-24 rounded-md" />
+          ))}
+        </div>
         <section className="space-y-3 rounded-card bg-card p-6 shadow-soft">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-4 w-full" />
@@ -655,6 +744,12 @@ export default function ProjectDetailPage() {
     );
   }
 
+  const nextMilestone = milestones
+    .filter((m) => m.status !== "completed")
+    .sort((a, b) => (a.due_date ?? "9999-12-31").localeCompare(b.due_date ?? "9999-12-31"))[0];
+  const pendingApprovals = portalApprovals.filter(
+    (a) => a.status === "pending" || a.status === "awaiting"
+  ).length;
   const pct = project.progress_percent ?? 0;
   const done = project.tasks_done_count ?? 0;
   const total = project.tasks_count ?? 0;
@@ -676,9 +771,15 @@ export default function ProjectDetailPage() {
           <button
             type="button"
             onClick={async () => {
-              if (!(await confirmAction(t("confirmDelete"), { intent: "delete" }))) return;
+              if (
+                !(await confirmAction(t("confirmDelete"), {
+                  intent: "delete",
+                  typedConfirmation: project.name,
+                }))
+              )
+                return;
               try {
-                await deleteProject(id);
+                await deleteProject(id, project.name);
                 router.push("/projects");
               } catch (e) {
                 setError(e instanceof Error ? e.message : t("errors.deleteFailed"));
@@ -710,29 +811,114 @@ export default function ProjectDetailPage() {
         </div>
       )}
 
+      {/* DEC-047 health strip: summary numbers first, detail in its zone. */}
+      <section className="rounded-card bg-card p-4 text-card-foreground shadow-soft">
+        <div className="flex flex-wrap gap-x-8 gap-y-3">
+          <button type="button" onClick={() => scrollToZone("zone-work")} className="text-left">
+            <p className="text-xs text-muted-foreground">{t("detail.health.progress")}</p>
+            <p className="text-sm font-semibold tabular-nums">{pct}% · {done}/{total}</p>
+          </button>
+          {canViewHours && profitability && (
+            <button type="button" onClick={() => scrollToZone("zone-hours")} className="text-left">
+              <p className="text-xs text-muted-foreground">{t("detail.health.hours")}</p>
+              <p className="text-sm font-semibold tabular-nums">
+                {profitability.hours.estimate?.project_estimated_minutes != null
+                  ? t("detail.health.hoursValue", {
+                      logged: formatMinutes(profitability.hours.total_minutes),
+                      estimated: formatMinutes(profitability.hours.estimate.project_estimated_minutes),
+                      percent: Math.round(
+                        (profitability.hours.total_minutes /
+                          profitability.hours.estimate.project_estimated_minutes) * 100
+                      ),
+                    })
+                  : t("detail.health.hoursNoEstimate", {
+                      logged: formatMinutes(profitability.hours.total_minutes),
+                    })}
+              </p>
+            </button>
+          )}
+          <div>
+            <p className="text-xs text-muted-foreground">{t("detail.health.dueDate")}</p>
+            <p className="text-sm font-semibold tabular-nums">{project.due_date ?? "—"}</p>
+          </div>
+          {nextMilestone && (
+            <button type="button" onClick={() => scrollToZone("zone-work")} className="min-w-0 text-left">
+              <p className="text-xs text-muted-foreground">{t("detail.health.nextMilestone")}</p>
+              <p className="max-w-[220px] truncate text-sm font-semibold">
+                {nextMilestone.name}
+                {nextMilestone.due_date ? ` · ${nextMilestone.due_date}` : ""}
+              </p>
+            </button>
+          )}
+          {canViewClientZone && (
+            <button type="button" onClick={() => scrollToZone("zone-client")} className="text-left">
+              <p className="text-xs text-muted-foreground">{t("detail.health.pendingApprovals")}</p>
+              <p className="text-sm font-semibold tabular-nums">{pendingApprovals}</p>
+            </button>
+          )}
+          {canViewFinance && roles.some((r) => ["agency_owner", "admin", "accountant"].includes(r)) && (
+            <>
+              <button type="button" onClick={() => scrollToZone("zone-finance")} className="text-left">
+                <p className="text-xs text-muted-foreground">{t("detail.health.budgetRemaining")}</p>
+                <p className="text-sm font-semibold tabular-nums">
+                  {formatMoney(project.remaining_budget, currency, locale) || "—"}
+                </p>
+              </button>
+              <button type="button" onClick={() => scrollToZone("zone-finance")} className="text-left">
+                <p className="text-xs text-muted-foreground">{t("detail.health.invoiced")}</p>
+                <p className="text-sm font-semibold tabular-nums">
+                  {formatMoney(project.invoiced_total, currency, locale) || "0"}
+                </p>
+              </button>
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* DEC-047 anchor bar: only zones this role can see. */}
+      <nav
+        aria-label={t("detail.zones.anchorLabel")}
+        className="sticky top-2 z-20 -mx-1 overflow-x-auto overflow-y-hidden rounded-card bg-card px-2 py-2 shadow-soft"
+      >
+        <div className="flex gap-1 whitespace-nowrap">
+          {zones.map((z) => (
+            <button
+              key={z.id}
+              type="button"
+              onClick={() => scrollToZone(z.id)}
+              aria-current={activeZone === z.id ? "true" : undefined}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                activeZone === z.id
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+              }`}
+            >
+              {z.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <div id="zone-overview" className="scroll-mt-20 space-y-6">
       {/* Overview */}
       <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
         <h2 className="mb-4 text-lg font-semibold">{t("detail.overview")}</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.client")}</p>
-            <p className="break-words font-medium">{project.client?.name ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.client?.name ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.manager")}</p>
-            <p className="break-words font-medium">{project.project_manager?.name ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.project_manager?.name ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.startDate")}</p>
-            <p className="break-words font-medium">{project.start_date ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.start_date ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.dueDate")}</p>
-            <p className="break-words font-medium">{project.due_date ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t("fields.budget")}</p>
-            <p className="break-words font-medium">{project.budget ?? "—"}</p>
+            <p className="break-words text-sm font-semibold">{project.due_date ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.status")}</p>
@@ -751,7 +937,7 @@ export default function ProjectDetailPage() {
                 className="mt-1 w-[170px]"
               />
             ) : (
-              <p className="font-medium">{t(`statuses.${project.status}`)}</p>
+              <p className="text-sm font-semibold">{t(`statuses.${project.status}`)}</p>
             )}
           </div>
           <div className="sm:col-span-2">
@@ -763,7 +949,7 @@ export default function ProjectDetailPage() {
                   style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                 />
               </div>
-              <span className="text-sm font-medium tabular-nums">
+              <span className="text-sm font-semibold tabular-nums">
                 {pct}% · {done}/{total}
               </span>
             </div>
@@ -773,67 +959,6 @@ export default function ProjectDetailPage() {
           <p className="mt-4 text-sm text-muted-foreground">{project.description}</p>
         )}
       </section>
-
-      {/* Budget reconciliation (read-only, BE-008 / FINANCE_CONTRACT §6). */}
-      <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="text-lg font-semibold">{t("detail.budgetReconciliation")}</h2>
-            <HelpHint topic="budgetReconciliation" />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {t("budget.reconciliationHint")}
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-4">
-          <div>
-            <p className="text-xs text-muted-foreground">{t("fields.budget")}</p>
-            <p className="font-medium tabular-nums">
-              {project.budget != null ? formatMoney(project.budget, currency, locale) : "—"}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t("budget.invoiced")}</p>
-            <p className="font-medium tabular-nums text-blue-700">
-              {formatMoney(project.invoiced_total, currency, locale) || "0"}
-            </p>
-            {Number(project.draft_total || 0) > 0 && (
-              <p className="text-xs tabular-nums text-muted-foreground">
-                {t("budget.draft")}: {formatMoney(project.draft_total, currency, locale)}
-              </p>
-            )}
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t("budget.collected")}</p>
-            <p className="font-medium tabular-nums text-green-700">
-              {formatMoney(project.collected_total, currency, locale) || "0"}
-            </p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{t("budget.remaining")}</p>
-            <p className="font-medium tabular-nums text-foreground">
-              {formatMoney(project.remaining_budget ?? (project.budget != null ? Number(project.budget) - Number(project.invoiced_total || 0) : null), currency, locale) || "—"}
-            </p>
-          </div>
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          {t("budget.note")}
-        </p>
-      </section>
-
-      {/* RC-3 (FE-049): profitability + project expenses. */}
-      {canViewProfitability && (
-        <ProjectProfitabilitySection projectId={id} refreshKey={profitabilityRefresh} canUpdateProject={canUpdateProject} />
-      )}
-      {canViewExpenses && (
-        <ProjectExpensesSection
-          projectId={id}
-          baseCurrency={currency}
-          canManage={canManageExpenses}
-          onChanged={() => setProfitabilityRefresh((n) => n + 1)}
-        />
-      )}
-      {canCreateInvoice && <ProjectUnbilledSection projectId={id} />}
 
       {/* Members */}
       <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
@@ -899,8 +1024,9 @@ export default function ProjectDetailPage() {
 
       {/* Team assignment (FE-009) */}
       {session.user.permissions.includes("projects.update") && (
-        <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
-          <h2 className="mb-4 text-lg font-semibold">{t("teamAssignment.title")}</h2>
+        <details className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
+          <summary className="cursor-pointer text-lg font-semibold">{t("teamAssignment.title")}</summary>
+          <div className="mt-4">
           {teamError && (
             <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
               {teamError}
@@ -953,9 +1079,12 @@ export default function ProjectDetailPage() {
           {teamResult && (
             <p className="mt-2 text-sm text-muted-foreground">{teamResult}</p>
           )}
-        </section>
+          </div>
+        </details>
       )}
+      </div>
 
+      <div id="zone-work" className="scroll-mt-20 space-y-6">
       {/* Milestones */}
       <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
         <div className="mb-4 flex items-center justify-between">
@@ -1297,8 +1426,8 @@ export default function ProjectDetailPage() {
       </section>
 
       {/* Timeline */}
-      <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
-        <h2 className="text-lg font-semibold">{t("detail.timeline")}</h2>
+      <details className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
+        <summary className="cursor-pointer text-lg font-semibold">{t("detail.timeline")}</summary>
         {timeline.length === 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">{t("detail.noTasks")}</p>
         ) : (
@@ -1327,7 +1456,469 @@ export default function ProjectDetailPage() {
             ))}
           </ul>
         )}
-      </section>
+      </details>
+      </div>
+
+      {canViewHours && (
+        <div id="zone-hours" className="scroll-mt-20 space-y-6">
+          <ProjectProfitabilitySection
+            projectId={id}
+            variant="hours"
+            data={profitability}
+            loading={profitabilityLoading}
+            hasLoaded={profitabilityLoaded}
+            error={profitabilityError}
+            onRetry={() => setProfitabilityRefresh((n) => n + 1)}
+            onEstimateSaved={() => setProfitabilityRefresh((n) => n + 1)}
+            canUpdateProject={canUpdateProject}
+          />
+        </div>
+      )}
+
+      {canViewClientZone && (
+        <div id="zone-client" className="scroll-mt-20 space-y-6">
+        {/* Client Portal (FE-023) */}
+        <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
+          <div className="mb-1 flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold">{t("portal.portalSection")}</h2>
+            <HelpHint topics={["fileVersions", "fileComments", "downloadLock", "approvalDeadline", "acceptanceRecord"]} />
+          </div>
+          <p className="mb-4 text-sm text-muted-foreground">{t("portal.sectionDescription")}</p>
+          <div className="flex flex-wrap gap-2 border-b border-slate-100 mb-4">
+            {(["files","discussion","approvals","history"] as const).map((tb) => (
+              <button
+                key={tb}
+                type="button"
+                onClick={() => setPortalTab(tb)}
+                className={`flex-1 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+                  portalTab === tb ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {t(`portal.${tb === "files" ? "files" : tb === "discussion" ? "discussion" : tb === "approvals" ? "approvals" : "history"}`)}
+              </button>
+            ))}
+          </div>
+          {portalError && (
+            <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{portalError}</div>
+          )}
+
+          {portalTab === "files" && (
+            <div className="space-y-3">
+              {canManagePortalFiles && (
+                <DropzoneInternal onFile={async (f) => {
+                  const fd = new FormData();
+                  fd.append("file", f);
+                  try {
+                    const res = await fetch(`/api/projects/${id}/files`, { method: "POST", body: fd });
+                    if (res.ok) {
+                      const b = await res.json();
+                      setPortalFiles((prev) => [b.data, ...prev]);
+                    } else {
+                      const b = await res.json().catch(()=>null);
+                      setPortalError(b?.error?.message || c("uploadFailed"));
+                    }
+                  } catch { setPortalError(c("uploadFailed")); }
+                }} label={t("portal.upload")} />
+              )}
+              {portalFiles.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("portal.noFiles")}</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {portalFiles.map((f: any) => (
+                    <li key={f.id} className="flex items-center gap-3 py-3 text-sm">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+                        <Icon name={fileIcon(f.original_name, f.mime_type)} className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium" title={f.original_name}>{f.original_name}</p>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          {f.uploaded_by && (
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <Avatar name={f.uploaded_by.name} seed={f.uploaded_by.id} userId={f.uploaded_by.id} surface="app" className="h-5 w-5 shrink-0 text-[9px]" />
+                              <span className="truncate">
+                                <span className="font-semibold text-foreground">{f.uploaded_by.name}</span>
+                                {" · "}
+                                {Number.isNaN(Date.parse(String(f.created_at)))
+                                  ? String(f.created_at).slice(0, 10)
+                                  : new Date(String(f.created_at)).toLocaleDateString(locale)}
+                              </span>
+                            </span>
+                          )}
+                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
+                            {versionLabel(f.version_number)}
+                          </span>
+                          <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${f.client_visible ? "bg-slate-100 text-slate-700" : "bg-slate-50 text-slate-400"}`}>
+                            <Icon name={f.client_visible ? "eye" : "eye-off"} className="h-3 w-3" />
+                            {f.client_visible ? t("portal.clientVisible") : t("portal.clientHidden")}
+                          </span>
+                          <DownloadLockChip file={f} surface="app" />
+                        </div>
+                        {downloadLockState(f).armed && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {downloadLockState(f).effective_locked
+                              ? `${c("downloadLock.reasonOutstanding")}: ${downloadLockState(f).outstanding_invoices.map((inv) => `${inv.number} · ${formatMoney(inv.balance_due, inv.currency || currency, locale)}`).join(", ")}`
+                              : downloadLockState(f).reason === "payment_complete"
+                                ? c("downloadLock.reasonPaymentComplete")
+                                : c("downloadLock.reasonNoOutstanding")}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center">
+                      <button
+                        type="button"
+                        onClick={() => setCommentsFile(f)}
+                        aria-label={`${c("fileVersions.comments")} ${versionLabel(f.version_number)}`}
+                        title={c("fileVersions.comments")}
+                        className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <Icon name="message-circle" className="h-5 w-5" />
+                        {(f.comments_count ?? 0) > 0 && (
+                          <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-violet-100 px-1 text-[10px] font-semibold leading-4 text-violet-700">
+                            {f.comments_count}
+                          </span>
+                        )}
+                      </button>
+                      <ActionMenu
+                        items={[
+                          ...(canManagePortalFiles
+                            ? [{
+                                label: f.client_visible ? t("portal.clientHidden") : t("portal.clientVisible"),
+                                icon: f.client_visible ? "eye-off" : "eye",
+                                onClick: async () => {
+                                  await fetch(`/api/projects/${id}/files/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_visible: !f.client_visible }) });
+                                  setPortalFiles((prev) => prev.map((x) => x.id === f.id ? { ...x, client_visible: !f.client_visible } : x));
+                                },
+                              }]
+                            : []),
+                          ...(canManagePortalFiles && f.uploader_kind === "staff"
+                            ? [{
+                                label: downloadLockState(f).armed ? c("downloadLock.disarm") : c("downloadLock.arm"),
+                                icon: downloadLockState(f).armed ? "lock-open" : "lock",
+                                onClick: () => void toggleDownloadLock(f),
+                              }]
+                            : []),
+                          {
+                            label: c("fileVersions.comments"),
+                            icon: "message-circle",
+                            onClick: () => setCommentsFile(f),
+                          },
+                          {
+                            label: c("fileVersions.history"),
+                            icon: "clock",
+                            onClick: () => setVersionFile(f),
+                          },
+                          {
+                            label: t("portal.download"),
+                            icon: "download",
+                            onClick: () => { window.location.href = `/api/projects/${id}/files/${f.id}/download`; },
+                          },
+                          ...(canManagePortalFiles
+                            ? [{
+                                label: t("portal.delete"),
+                                icon: "trash-2",
+                                danger: true,
+                                onClick: async () => {
+                                  const dr = await fetch(`/api/projects/${id}/files/${f.id}`, { method: "DELETE" });
+                                  if (dr.ok) setPortalFiles((prev) => prev.filter((x) => x.id !== f.id));
+                                  else { const b = await dr.json().catch(()=>null); setPortalError(b?.error?.message || c("deleteFailed")); }
+                                },
+                              }]
+                            : []),
+                        ]}
+                      />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {portalTab === "discussion" && (
+            <div className="space-y-3">
+              {portalComments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("portal.noComments")}</p>
+              ) : (
+                <ul className="space-y-3">
+                  {portalComments.map((c: any) => (
+                    <li key={c.id} className={`flex gap-3 rounded-xl px-4 py-3 text-sm ${c.author_kind === "client" ? "bg-emerald-50/60" : "bg-violet-50/60"}`}>
+                      <Avatar name={c.author?.name ?? (c.author_kind === "client" ? "Client" : "Agency")} seed={c.author?.id ?? c.id} userId={c.author?.id} surface="app" className="h-8 w-8 shrink-0 text-xs" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-muted-foreground">{c.author?.name ?? (c.author_kind === "client" ? "Client" : "Agency")} · {String(c.created_at).slice(0, 10)}</p>
+                        <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
+                        {canManagePortalFiles && (
+                          <button type="button" onClick={async () => {
+                            await fetch(`/api/projects/${id}/portal-comments/${c.id}`, { method: "DELETE" });
+                            setPortalComments((prev) => prev.filter((x) => x.id !== c.id));
+                          }} className="inline-flex items-center justify-center gap-1.5 mt-1 text-xs text-red-600 hover:underline"><Icon name="trash-2" className="h-3.5 w-3.5" /> {t("portal.delete")}</button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form onSubmit={async (e) => {
+                e.preventDefault();
+                if (!portalCommentDraft.trim()) return;
+                const res = await fetch(`/api/projects/${id}/portal-comments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: portalCommentDraft.trim() }) });
+                if (res.ok) { const b = await res.json(); setPortalComments((prev) => [...prev, b.data]); setPortalCommentDraft(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Comment failed"); }
+              }} className="space-y-2">
+                <textarea value={portalCommentDraft} onChange={(e) => setPortalCommentDraft(e.target.value)} rows={3} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" placeholder={t("portal.comment")} />
+                <div className="flex justify-end">
+                  <button type="submit" className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-accent">
+                    <Icon name="send" className="h-4 w-4" />
+                    {t("portal.send")}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {portalTab === "approvals" && (
+            <div className="space-y-3">
+              {canManagePortalApprovals && (
+                <form onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!portalApprovalTitle.trim() && !portalApprovalFileId) return;
+                  const res = await fetch(`/api/projects/${id}/approvals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: portalApprovalTitle.trim() || undefined, description: portalApprovalDesc.trim() || undefined, file_id: portalApprovalFileId ? Number(portalApprovalFileId) : undefined, due_date: portalApprovalDue || undefined }) });
+                  if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => [b.data, ...prev]); setPortalApprovalTitle(""); setPortalApprovalDesc(""); setPortalApprovalFileId(""); setPortalApprovalDue(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Approval failed"); }
+                }} className="space-y-2 rounded-md bg-muted/30 p-3">
+                  <input value={portalApprovalTitle} onChange={(e) => setPortalApprovalTitle(e.target.value)} placeholder={t("portal.approvals")} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" />
+                  <textarea value={portalApprovalDesc} onChange={(e) => setPortalApprovalDesc(e.target.value)} rows={2} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" placeholder={t("fields.description")} />
+                  <Select
+                    value={portalApprovalFileId}
+                    onValueChange={setPortalApprovalFileId}
+                    options={[
+                      { value: "", label: t("portal.noFileAttached") },
+                      ...portalFiles.map((f: any) => ({ value: String(f.id), label: `${f.original_name} · ${versionLabel(f.version_number)}` })),
+                    ]}
+                    className="w-full"
+                    ariaLabel={t("portal.attachFile")}
+                  />
+                  <div>
+                    <label htmlFor="approval-due-date" className="mb-1 block text-xs font-medium text-muted-foreground">{t("portal.dueDate")}</label>
+                    <input id="approval-due-date" type="date" value={portalApprovalDue} onChange={(e) => setPortalApprovalDue(e.target.value)} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:w-auto" />
+                    <p className="mt-1 text-xs text-muted-foreground">{t("portal.dueDateHint")}</p>
+                  </div>
+                  <div className="flex justify-end">
+                    <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-accent sm:w-auto"><Icon name="plus" className="h-4 w-4" /> {t("actions.create")}</button>
+                  </div>
+                </form>
+              )}
+              {portalApprovals.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("portal.noApprovals")}</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {sortApprovalsByDue(portalApprovals).map((a: any) => (
+                    <li key={a.id} className="py-4 text-sm first:pt-0 last:pb-0">
+                      <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="min-w-0 break-words font-medium">{a.title}</p>
+                        <span className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
+                          {a.file_version_number != null && (
+                            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
+                              {c("fileVersions.approvalVersion", { version: versionLabel(a.file_version_number) })}
+                            </span>
+                          )}
+                          <ApprovalDueChip approval={a} surface="app" />
+                          <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${approvalStatusClass(a.status)}`}>{t(`portal.approvalStatuses.${a.status}`)}</span>
+                        </span>
+                      </div>
+                      {a.description && <p className="mt-1 text-muted-foreground">{a.description}</p>}
+                      <ApprovalDates approval={a} timeZone={session?.agency?.timezone} className="mt-1 text-xs tabular-nums text-muted-foreground" />
+                      {a.response_comment && a.responded_at && (
+                        <div className="mt-3 rounded-lg bg-muted/50 px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <Icon name="reply" className="h-3.5 w-3.5 text-muted-foreground" />
+                            <Avatar name={a.responded_by?.name ?? "Unknown"} seed={a.responded_by?.id ?? 0} userId={a.responded_by?.id} surface="app" className="h-5 w-5 text-[9px]" />
+                            <span className="text-xs font-medium">{a.responded_by?.name ?? "Unknown"}</span>
+                          </div>
+                          <p className="mt-1 text-sm text-muted-foreground">{a.response_comment}</p>
+                        </div>
+                      )}
+                      {a.status !== "pending" && (
+                        <div className="mt-2">
+                          <ApprovalRecordButton surface="app" projectId={id} approvalId={a.id} status={a.status} />
+                        </div>
+                      )}
+                      {canManagePortalApprovals && a.status === "pending" && editingDueId !== a.id && (
+                        <div className="mt-2 flex flex-wrap items-center gap-3">
+                          <button type="button" onClick={() => { setEditingDueId(a.id); setEditingDueValue(a.due_date ?? ""); setPortalError(null); }} className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-violet-700 hover:underline"><Icon name="clock" className="h-3.5 w-3.5" /> {t("portal.editDue")}</button>
+                          <button type="button" onClick={async () => {
+                            await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "DELETE" });
+                            setPortalApprovals((prev) => prev.filter((x) => x.id !== a.id));
+                          }} className="inline-flex items-center justify-center gap-1.5 text-xs text-red-600 hover:underline"><Icon name="trash-2" className="h-3.5 w-3.5" /> {t("actions.delete")}</button>
+                        </div>
+                      )}
+                      {canManagePortalApprovals && a.status === "pending" && editingDueId === a.id && (
+                        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-3">
+                          <input type="date" aria-label={t("portal.dueDate")} value={editingDueValue} onChange={(e) => setEditingDueValue(e.target.value)} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:w-auto" />
+                          <button type="button" disabled={savingDue} onClick={async () => {
+                            setSavingDue(true);
+                            const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: editingDueValue || null }) });
+                            setSavingDue(false);
+                            if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => prev.map((x) => (x.id === a.id ? b.data : x))); setEditingDueId(null); }
+                            else setPortalError(c(`approvalDue.${approvalDueErrorKey(res.status)}`));
+                          }} className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3 py-2 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50 sm:w-auto"><Icon name="check" className="h-3.5 w-3.5" /> {t("portal.saveDue")}</button>
+                          {a.due_date && (
+                            <button type="button" disabled={savingDue} onClick={async () => {
+                              setSavingDue(true);
+                              const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: null }) });
+                              setSavingDue(false);
+                              if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => prev.map((x) => (x.id === a.id ? b.data : x))); setEditingDueId(null); }
+                              else setPortalError(c(`approvalDue.${approvalDueErrorKey(res.status)}`));
+                            }} className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-white px-3 py-2 text-xs font-medium hover:bg-accent disabled:opacity-50 sm:w-auto">{t("portal.clearDue")}</button>
+                          )}
+                          <button type="button" onClick={() => setEditingDueId(null)} className="inline-flex w-full items-center justify-center rounded-md px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent sm:w-auto">{t("portal.cancelEditDue")}</button>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {portalTab === "history" && (
+            <div className="space-y-2">
+              {portalHistory.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t("portal.noHistory")}</p>
+              ) : (
+                <ul className="space-y-3">
+                  {portalHistory.map((e: any, i: number) => {
+                    const d = e as Record<string, unknown>;
+                    const actorName = String((d.actor as { name?: string } | null)?.name ?? (d.author as { name?: string } | null)?.name ?? "");
+                    const actorId = Number((d.actor as { id?: number } | null)?.id ?? (d.author as { id?: number } | null)?.id ?? 0);
+                    const title = String(d.approval_title ?? "");
+                    const number = String(d.invoice_number ?? "");
+                    const amount = formatMoney(d.amount as string | number, currency, locale) || String(d.amount ?? "");
+                    const decisionRaw = String(d.decision ?? "");
+                    const excerpt = String(d.body ?? "").slice(0, 80);
+                    const excerptDisplay = String(d.body ?? "").length > 80 ? excerpt + "…" : excerpt;
+                    let text = "";
+                    switch (String(d.type)) {
+                      case "comment":
+                        text = d.file_name
+                          ? t("portal.historyTypes.fileComment", { actor: actorName, file: String(d.file_name), version: versionLabel(d.file_version_number as number), excerpt: excerptDisplay })
+                          : t("portal.historyTypes.comment", { actor: actorName, excerpt: excerptDisplay });
+                        break;
+                      case "approval_requested":
+                        text = t("portal.historyTypes.approval_requested", { title });
+                        break;
+                      case "approval_responded": {
+                        const decLabel = decisionRaw === "approved" ? t("portal.historyDecisionApproved") : t("portal.historyDecisionChanges");
+                        text = t("portal.historyTypes.approval_responded", { actor: actorName, decision: decLabel, title });
+                        break;
+                      }
+                      case "invoice_issued":
+                        text = t("portal.historyTypes.invoice_issued", { number, amount });
+                        break;
+                      case "invoice_paid":
+                        text = t("portal.historyTypes.invoice_paid", { number, amount });
+                        break;
+                      case "file_download_locked":
+                        text = t("portal.historyTypes.fileDownloadLocked", { actor: actorName, file: String(d.file_name ?? "") });
+                        break;
+                      case "file_download_unlocked":
+                        text = t(
+                          d.manual ? "portal.historyTypes.fileDownloadUnlockedManual" : "portal.historyTypes.fileDownloadUnlocked",
+                          { actor: actorName, file: String(d.file_name ?? "") },
+                        );
+                        break;
+                      default:
+                        text = String(d.type);
+                    }
+                    return (
+                      <li key={i} className="flex gap-3 rounded-xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                        <Avatar name={actorName || "?"} seed={actorId} userId={actorId} surface="app" className="h-8 w-8 shrink-0 text-xs" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-foreground">{text}</p>
+                          <p className="mt-1 text-xs">{new Date(String(d.occurred_at)).toLocaleString(locale)}</p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+        </div>
+      )}
+
+      {showFinanceZone && (
+        <div id="zone-finance" className="scroll-mt-20 space-y-6">
+          {/* Budget reconciliation (read-only, BE-008 / FINANCE_CONTRACT §6),
+              gated by projects.finance.view since DEC-047. */}
+          {canViewFinance && (
+        <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <h2 className="text-lg font-semibold">{t("detail.budgetReconciliation")}</h2>
+              <HelpHint topic="budgetReconciliation" />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("budget.reconciliationHint")}
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-4">
+            <div>
+              <p className="text-xs text-muted-foreground">{t("fields.budget")}</p>
+              <p className="text-sm font-semibold tabular-nums">
+                {project.budget != null ? formatMoney(project.budget, currency, locale) : "—"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t("budget.invoiced")}</p>
+              <p className="text-sm font-semibold tabular-nums text-blue-700">
+                {formatMoney(project.invoiced_total, currency, locale) || "0"}
+              </p>
+              {Number(project.draft_total || 0) > 0 && (
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  {t("budget.draft")}: {formatMoney(project.draft_total, currency, locale)}
+                </p>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t("budget.collected")}</p>
+              <p className="text-sm font-semibold tabular-nums text-green-700">
+                {formatMoney(project.collected_total, currency, locale) || "0"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">{t("budget.remaining")}</p>
+              <p className="text-sm font-semibold tabular-nums text-foreground">
+                {formatMoney(project.remaining_budget ?? (project.budget != null ? Number(project.budget) - Number(project.invoiced_total || 0) : null), currency, locale) || "—"}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            {t("budget.note")}
+          </p>
+        </section>
+          )}
+          {canViewProfitability && (
+            <ProjectProfitabilitySection
+              projectId={id}
+              variant="money"
+              data={profitability}
+              loading={profitabilityLoading}
+              hasLoaded={profitabilityLoaded}
+              error={profitabilityError}
+              onRetry={() => setProfitabilityRefresh((n) => n + 1)}
+              canUpdateProject={canUpdateProject}
+            />
+          )}
+          {canViewExpenses && (
+            <ProjectExpensesSection
+              projectId={id}
+              baseCurrency={currency}
+              canManage={canManageExpenses}
+              onChanged={() => setProfitabilityRefresh((n) => n + 1)}
+            />
+          )}
+          {canCreateInvoice && <ProjectUnbilledSection projectId={id} />}
+        </div>
+      )}
 
       {/* Member modal */}
       {showMember && (
@@ -1441,371 +2032,7 @@ export default function ProjectDetailPage() {
       )}
 
       {/* Task modal */}
-      {/* Client Portal (FE-023) */}
-      <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
-        <div className="mb-1 flex flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold">{t("portal.portalSection")}</h2>
-          <HelpHint topics={["fileVersions", "fileComments", "downloadLock", "approvalDeadline", "acceptanceRecord"]} />
-        </div>
-        <p className="mb-4 text-sm text-muted-foreground">{t("portal.sectionDescription")}</p>
-        <div className="flex flex-wrap gap-2 border-b border-slate-100 mb-4">
-          {(["files","discussion","approvals","history"] as const).map((tb) => (
-            <button
-              key={tb}
-              type="button"
-              onClick={() => setPortalTab(tb)}
-              className={`flex-1 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-                portalTab === tb ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {t(`portal.${tb === "files" ? "files" : tb === "discussion" ? "discussion" : tb === "approvals" ? "approvals" : "history"}`)}
-            </button>
-          ))}
-        </div>
-        {portalError && (
-          <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{portalError}</div>
-        )}
 
-        {portalTab === "files" && (
-          <div className="space-y-3">
-            {canManagePortalFiles && (
-              <DropzoneInternal onFile={async (f) => {
-                const fd = new FormData();
-                fd.append("file", f);
-                try {
-                  const res = await fetch(`/api/projects/${id}/files`, { method: "POST", body: fd });
-                  if (res.ok) {
-                    const b = await res.json();
-                    setPortalFiles((prev) => [b.data, ...prev]);
-                  } else {
-                    const b = await res.json().catch(()=>null);
-                    setPortalError(b?.error?.message || c("uploadFailed"));
-                  }
-                } catch { setPortalError(c("uploadFailed")); }
-              }} label={t("portal.upload")} />
-            )}
-            {portalFiles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("portal.noFiles")}</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {portalFiles.map((f: any) => (
-                  <li key={f.id} className="flex items-center gap-3 py-3 text-sm">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
-                      <Icon name={fileIcon(f.original_name, f.mime_type)} className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium" title={f.original_name}>{f.original_name}</p>
-                      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                        {f.uploaded_by && (
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <Avatar name={f.uploaded_by.name} seed={f.uploaded_by.id} userId={f.uploaded_by.id} surface="app" className="h-5 w-5 shrink-0 text-[9px]" />
-                            <span className="truncate">
-                              <span className="font-semibold text-foreground">{f.uploaded_by.name}</span>
-                              {" · "}
-                              {Number.isNaN(Date.parse(String(f.created_at)))
-                                ? String(f.created_at).slice(0, 10)
-                                : new Date(String(f.created_at)).toLocaleDateString(locale)}
-                            </span>
-                          </span>
-                        )}
-                        <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
-                          {versionLabel(f.version_number)}
-                        </span>
-                        <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${f.client_visible ? "bg-slate-100 text-slate-700" : "bg-slate-50 text-slate-400"}`}>
-                          <Icon name={f.client_visible ? "eye" : "eye-off"} className="h-3 w-3" />
-                          {f.client_visible ? t("portal.clientVisible") : t("portal.clientHidden")}
-                        </span>
-                        <DownloadLockChip file={f} surface="app" />
-                      </div>
-                      {downloadLockState(f).armed && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {downloadLockState(f).effective_locked
-                            ? `${c("downloadLock.reasonOutstanding")}: ${downloadLockState(f).outstanding_invoices.map((inv) => `${inv.number} · ${formatMoney(inv.balance_due, inv.currency || currency, locale)}`).join(", ")}`
-                            : downloadLockState(f).reason === "payment_complete"
-                              ? c("downloadLock.reasonPaymentComplete")
-                              : c("downloadLock.reasonNoOutstanding")}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex shrink-0 items-center">
-                    <button
-                      type="button"
-                      onClick={() => setCommentsFile(f)}
-                      aria-label={`${c("fileVersions.comments")} ${versionLabel(f.version_number)}`}
-                      title={c("fileVersions.comments")}
-                      className="relative flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
-                    >
-                      <Icon name="message-circle" className="h-5 w-5" />
-                      {(f.comments_count ?? 0) > 0 && (
-                        <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-violet-100 px-1 text-[10px] font-semibold leading-4 text-violet-700">
-                          {f.comments_count}
-                        </span>
-                      )}
-                    </button>
-                    <ActionMenu
-                      items={[
-                        ...(canManagePortalFiles
-                          ? [{
-                              label: f.client_visible ? t("portal.clientHidden") : t("portal.clientVisible"),
-                              icon: f.client_visible ? "eye-off" : "eye",
-                              onClick: async () => {
-                                await fetch(`/api/projects/${id}/files/${f.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ client_visible: !f.client_visible }) });
-                                setPortalFiles((prev) => prev.map((x) => x.id === f.id ? { ...x, client_visible: !f.client_visible } : x));
-                              },
-                            }]
-                          : []),
-                        ...(canManagePortalFiles && f.uploader_kind === "staff"
-                          ? [{
-                              label: downloadLockState(f).armed ? c("downloadLock.disarm") : c("downloadLock.arm"),
-                              icon: downloadLockState(f).armed ? "lock-open" : "lock",
-                              onClick: () => void toggleDownloadLock(f),
-                            }]
-                          : []),
-                        {
-                          label: c("fileVersions.comments"),
-                          icon: "message-circle",
-                          onClick: () => setCommentsFile(f),
-                        },
-                        {
-                          label: c("fileVersions.history"),
-                          icon: "clock",
-                          onClick: () => setVersionFile(f),
-                        },
-                        {
-                          label: t("portal.download"),
-                          icon: "download",
-                          onClick: () => { window.location.href = `/api/projects/${id}/files/${f.id}/download`; },
-                        },
-                        ...(canManagePortalFiles
-                          ? [{
-                              label: t("portal.delete"),
-                              icon: "trash-2",
-                              danger: true,
-                              onClick: async () => {
-                                const dr = await fetch(`/api/projects/${id}/files/${f.id}`, { method: "DELETE" });
-                                if (dr.ok) setPortalFiles((prev) => prev.filter((x) => x.id !== f.id));
-                                else { const b = await dr.json().catch(()=>null); setPortalError(b?.error?.message || c("deleteFailed")); }
-                              },
-                            }]
-                          : []),
-                      ]}
-                    />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {portalTab === "discussion" && (
-          <div className="space-y-3">
-            {portalComments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("portal.noComments")}</p>
-            ) : (
-              <ul className="space-y-3">
-                {portalComments.map((c: any) => (
-                  <li key={c.id} className={`flex gap-3 rounded-xl px-4 py-3 text-sm ${c.author_kind === "client" ? "bg-emerald-50/60" : "bg-violet-50/60"}`}>
-                    <Avatar name={c.author?.name ?? (c.author_kind === "client" ? "Client" : "Agency")} seed={c.author?.id ?? c.id} userId={c.author?.id} surface="app" className="h-8 w-8 shrink-0 text-xs" />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-muted-foreground">{c.author?.name ?? (c.author_kind === "client" ? "Client" : "Agency")} · {String(c.created_at).slice(0, 10)}</p>
-                      <p className="mt-1 whitespace-pre-wrap">{c.body}</p>
-                      {canManagePortalFiles && (
-                        <button type="button" onClick={async () => {
-                          await fetch(`/api/projects/${id}/portal-comments/${c.id}`, { method: "DELETE" });
-                          setPortalComments((prev) => prev.filter((x) => x.id !== c.id));
-                        }} className="inline-flex items-center justify-center gap-1.5 mt-1 text-xs text-red-600 hover:underline"><Icon name="trash-2" className="h-3.5 w-3.5" /> {t("portal.delete")}</button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form onSubmit={async (e) => {
-              e.preventDefault();
-              if (!portalCommentDraft.trim()) return;
-              const res = await fetch(`/api/projects/${id}/portal-comments`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: portalCommentDraft.trim() }) });
-              if (res.ok) { const b = await res.json(); setPortalComments((prev) => [...prev, b.data]); setPortalCommentDraft(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Comment failed"); }
-            }} className="space-y-2">
-              <textarea value={portalCommentDraft} onChange={(e) => setPortalCommentDraft(e.target.value)} rows={3} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" placeholder={t("portal.comment")} />
-              <div className="flex justify-end">
-                <button type="submit" className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-accent">
-                  <Icon name="send" className="h-4 w-4" />
-                  {t("portal.send")}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
-
-        {portalTab === "approvals" && (
-          <div className="space-y-3">
-            {canManagePortalApprovals && (
-              <form onSubmit={async (e) => {
-                e.preventDefault();
-                if (!portalApprovalTitle.trim() && !portalApprovalFileId) return;
-                const res = await fetch(`/api/projects/${id}/approvals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: portalApprovalTitle.trim() || undefined, description: portalApprovalDesc.trim() || undefined, file_id: portalApprovalFileId ? Number(portalApprovalFileId) : undefined, due_date: portalApprovalDue || undefined }) });
-                if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => [b.data, ...prev]); setPortalApprovalTitle(""); setPortalApprovalDesc(""); setPortalApprovalFileId(""); setPortalApprovalDue(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Approval failed"); }
-              }} className="space-y-2 rounded-md bg-muted/30 p-3">
-                <input value={portalApprovalTitle} onChange={(e) => setPortalApprovalTitle(e.target.value)} placeholder={t("portal.approvals")} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" />
-                <textarea value={portalApprovalDesc} onChange={(e) => setPortalApprovalDesc(e.target.value)} rows={2} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" placeholder={t("fields.description")} />
-                <Select
-                  value={portalApprovalFileId}
-                  onValueChange={setPortalApprovalFileId}
-                  options={[
-                    { value: "", label: t("portal.noFileAttached") },
-                    ...portalFiles.map((f: any) => ({ value: String(f.id), label: `${f.original_name} · ${versionLabel(f.version_number)}` })),
-                  ]}
-                  className="w-full"
-                  ariaLabel={t("portal.attachFile")}
-                />
-                <div>
-                  <label htmlFor="approval-due-date" className="mb-1 block text-xs font-medium text-muted-foreground">{t("portal.dueDate")}</label>
-                  <input id="approval-due-date" type="date" value={portalApprovalDue} onChange={(e) => setPortalApprovalDue(e.target.value)} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:w-auto" />
-                  <p className="mt-1 text-xs text-muted-foreground">{t("portal.dueDateHint")}</p>
-                </div>
-                <div className="flex justify-end">
-                  <button type="submit" className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-accent sm:w-auto"><Icon name="plus" className="h-4 w-4" /> {t("actions.create")}</button>
-                </div>
-              </form>
-            )}
-            {portalApprovals.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("portal.noApprovals")}</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {sortApprovalsByDue(portalApprovals).map((a: any) => (
-                  <li key={a.id} className="py-4 text-sm first:pt-0 last:pb-0">
-                    <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <p className="min-w-0 break-words font-medium">{a.title}</p>
-                      <span className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
-                        {a.file_version_number != null && (
-                          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">
-                            {c("fileVersions.approvalVersion", { version: versionLabel(a.file_version_number) })}
-                          </span>
-                        )}
-                        <ApprovalDueChip approval={a} surface="app" />
-                        <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${approvalStatusClass(a.status)}`}>{t(`portal.approvalStatuses.${a.status}`)}</span>
-                      </span>
-                    </div>
-                    {a.description && <p className="mt-1 text-muted-foreground">{a.description}</p>}
-                    <ApprovalDates approval={a} timeZone={session?.agency?.timezone} className="mt-1 text-xs tabular-nums text-muted-foreground" />
-                    {a.response_comment && a.responded_at && (
-                      <div className="mt-3 rounded-lg bg-muted/50 px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          <Icon name="reply" className="h-3.5 w-3.5 text-muted-foreground" />
-                          <Avatar name={a.responded_by?.name ?? "Unknown"} seed={a.responded_by?.id ?? 0} userId={a.responded_by?.id} surface="app" className="h-5 w-5 text-[9px]" />
-                          <span className="text-xs font-medium">{a.responded_by?.name ?? "Unknown"}</span>
-                        </div>
-                        <p className="mt-1 text-sm text-muted-foreground">{a.response_comment}</p>
-                      </div>
-                    )}
-                    {a.status !== "pending" && (
-                      <div className="mt-2">
-                        <ApprovalRecordButton surface="app" projectId={id} approvalId={a.id} status={a.status} />
-                      </div>
-                    )}
-                    {canManagePortalApprovals && a.status === "pending" && editingDueId !== a.id && (
-                      <div className="mt-2 flex flex-wrap items-center gap-3">
-                        <button type="button" onClick={() => { setEditingDueId(a.id); setEditingDueValue(a.due_date ?? ""); setPortalError(null); }} className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-violet-700 hover:underline"><Icon name="clock" className="h-3.5 w-3.5" /> {t("portal.editDue")}</button>
-                        <button type="button" onClick={async () => {
-                          await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "DELETE" });
-                          setPortalApprovals((prev) => prev.filter((x) => x.id !== a.id));
-                        }} className="inline-flex items-center justify-center gap-1.5 text-xs text-red-600 hover:underline"><Icon name="trash-2" className="h-3.5 w-3.5" /> {t("actions.delete")}</button>
-                      </div>
-                    )}
-                    {canManagePortalApprovals && a.status === "pending" && editingDueId === a.id && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-3">
-                        <input type="date" aria-label={t("portal.dueDate")} value={editingDueValue} onChange={(e) => setEditingDueValue(e.target.value)} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:w-auto" />
-                        <button type="button" disabled={savingDue} onClick={async () => {
-                          setSavingDue(true);
-                          const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: editingDueValue || null }) });
-                          setSavingDue(false);
-                          if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => prev.map((x) => (x.id === a.id ? b.data : x))); setEditingDueId(null); }
-                          else setPortalError(c(`approvalDue.${approvalDueErrorKey(res.status)}`));
-                        }} className="inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-violet-600 px-3 py-2 text-xs font-medium text-white hover:bg-violet-700 disabled:opacity-50 sm:w-auto"><Icon name="check" className="h-3.5 w-3.5" /> {t("portal.saveDue")}</button>
-                        {a.due_date && (
-                          <button type="button" disabled={savingDue} onClick={async () => {
-                            setSavingDue(true);
-                            const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: null }) });
-                            setSavingDue(false);
-                            if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => prev.map((x) => (x.id === a.id ? b.data : x))); setEditingDueId(null); }
-                            else setPortalError(c(`approvalDue.${approvalDueErrorKey(res.status)}`));
-                          }} className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-border bg-white px-3 py-2 text-xs font-medium hover:bg-accent disabled:opacity-50 sm:w-auto">{t("portal.clearDue")}</button>
-                        )}
-                        <button type="button" onClick={() => setEditingDueId(null)} className="inline-flex w-full items-center justify-center rounded-md px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent sm:w-auto">{t("portal.cancelEditDue")}</button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-
-        {portalTab === "history" && (
-          <div className="space-y-2">
-            {portalHistory.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("portal.noHistory")}</p>
-            ) : (
-              <ul className="space-y-3">
-                {portalHistory.map((e: any, i: number) => {
-                  const d = e as Record<string, unknown>;
-                  const actorName = String((d.actor as { name?: string } | null)?.name ?? (d.author as { name?: string } | null)?.name ?? "");
-                  const actorId = Number((d.actor as { id?: number } | null)?.id ?? (d.author as { id?: number } | null)?.id ?? 0);
-                  const title = String(d.approval_title ?? "");
-                  const number = String(d.invoice_number ?? "");
-                  const amount = formatMoney(d.amount as string | number, currency, locale) || String(d.amount ?? "");
-                  const decisionRaw = String(d.decision ?? "");
-                  const excerpt = String(d.body ?? "").slice(0, 80);
-                  const excerptDisplay = String(d.body ?? "").length > 80 ? excerpt + "…" : excerpt;
-                  let text = "";
-                  switch (String(d.type)) {
-                    case "comment":
-                      text = d.file_name
-                        ? t("portal.historyTypes.fileComment", { actor: actorName, file: String(d.file_name), version: versionLabel(d.file_version_number as number), excerpt: excerptDisplay })
-                        : t("portal.historyTypes.comment", { actor: actorName, excerpt: excerptDisplay });
-                      break;
-                    case "approval_requested":
-                      text = t("portal.historyTypes.approval_requested", { title });
-                      break;
-                    case "approval_responded": {
-                      const decLabel = decisionRaw === "approved" ? t("portal.historyDecisionApproved") : t("portal.historyDecisionChanges");
-                      text = t("portal.historyTypes.approval_responded", { actor: actorName, decision: decLabel, title });
-                      break;
-                    }
-                    case "invoice_issued":
-                      text = t("portal.historyTypes.invoice_issued", { number, amount });
-                      break;
-                    case "invoice_paid":
-                      text = t("portal.historyTypes.invoice_paid", { number, amount });
-                      break;
-                    case "file_download_locked":
-                      text = t("portal.historyTypes.fileDownloadLocked", { actor: actorName, file: String(d.file_name ?? "") });
-                      break;
-                    case "file_download_unlocked":
-                      text = t(
-                        d.manual ? "portal.historyTypes.fileDownloadUnlockedManual" : "portal.historyTypes.fileDownloadUnlocked",
-                        { actor: actorName, file: String(d.file_name ?? "") },
-                      );
-                      break;
-                    default:
-                      text = String(d.type);
-                  }
-                  return (
-                    <li key={i} className="flex gap-3 rounded-xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-                      <Avatar name={actorName || "?"} seed={actorId} userId={actorId} surface="app" className="h-8 w-8 shrink-0 text-xs" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-foreground">{text}</p>
-                        <p className="mt-1 text-xs">{new Date(String(d.occurred_at)).toLocaleString(locale)}</p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
 
       {versionFile && (
         <FileVersionsDialog

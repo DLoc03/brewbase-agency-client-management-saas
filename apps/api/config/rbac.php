@@ -75,6 +75,15 @@ return [
         'expenses.view',
         'expenses.manage',
         'projects.profitability.view',
+        // Lat 2 project-detail layout (DEC-047): budget
+        // reconciliation figures on the project payload. Owner,
+        // Admin, Sales and Accountant hold it; PM/Member payloads
+        // carry null money figures (server-side cut).
+        'projects.finance.view',
+        // Lat 2 internal time (BI-102): custom internal-activity
+        // categories are managed by Owner/Admin; every staff role
+        // records internal time under time.view.
+        'time.activities.manage',
         // Finance & Billing module (docs/FINANCE_CONTRACT.md, DEC-019).
         'invoices.view',
         'invoices.create',
@@ -137,8 +146,10 @@ return [
             'invitations.manage',
             'workload.view',
             'time.view',
+            'time.activities.manage',
             'expenses.view',
             'expenses.manage',
+            'projects.finance.view',
             // DEC-019: Admin runs Finance end to end except deleting
             // invoices (Owner-only, like clients/projects) and holds
             // the agency payment-details permission with the Owner.
@@ -181,6 +192,7 @@ return [
             // no payments) but may export the PDF for handovers.
             'invoices.view',
             'invoices.pdf',
+            'projects.finance.view',
         ],
         Role::PROJECT_MANAGER => [
             'workspace.view', 'clients.view', 'leads.view',
@@ -243,6 +255,7 @@ return [
             'invoices.cancel',
             'invoices.pdf',
             'payments.manage',
+            'projects.finance.view',
         ],
     ],
 ];

@@ -795,7 +795,7 @@ function FiguresTable({
           <article key={row.key} className="min-w-0 rounded-card bg-card p-4 shadow-soft">
             <div className="flex min-w-0 items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold">{row.name}</p>
+                <p className="truncate text-sm font-medium">{row.name}</p>
                 <p className="truncate text-xs text-muted-foreground">
                   {cohortLine(row.figures, locale, t)}
                 </p>
@@ -816,7 +816,7 @@ function FiguresTable({
               ).map(([label, value]) => (
                 <div key={label} className="min-w-0">
                   <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-                  <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                  <dd className="truncate font-medium tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -931,7 +931,7 @@ function TrendView({
               ).map(([label, value]) => (
                 <div key={label} className="min-w-0">
                   <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-                  <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                  <dd className="truncate font-medium tabular-nums">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -1093,7 +1093,7 @@ function LockedView({
             >
               <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">
+                  <p className="truncate text-sm font-medium">
                     {row.file_name}{" "}
                     <span className="text-xs font-normal text-muted-foreground">
                       {t("approvals.locked.version", { version: row.version_number })}

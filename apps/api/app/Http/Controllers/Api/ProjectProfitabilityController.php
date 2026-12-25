@@ -19,9 +19,16 @@ use Illuminate\Http\Request;
  * Project profitability (BE-030, DEC-041 RC-3; docs/TIME_CONTRACT.md
  * section 8). The money block is gated by
  * `projects.profitability.view`, held by no non-Owner role this
- * round because it contains cost-rate-derived figures. A Project
- * Manager receives the hours/estimate part only — no money keys at
- * all. Everyone else is refused.
+ * round because it contains cost-rate-derived figures.
+ *
+ * Project-detail layout (DEC-047) splits this payload across two
+ * zones: Hours & scope (hours/estimate) and Finance (money).
+ * Owner receives both; PM, Accountant and a participating Team
+ * Member receive hours only — the Member's by_member rows are cut
+ * to their own row server-side — with no money keys at all.
+ * Sales is refused (no hours zone). Internal time (Lat 2) has no
+ * project, so it can never enter these figures, client-linked or
+ * not.
  *
  * Time cost = sum(duration_minutes / 60 * cost_rate_snapshot) over
  * entries that carry a snapshot. Entries recorded before rates
@@ -53,11 +60,15 @@ class ProjectProfitabilityController extends Controller
 
         $user = $request->user();
         $seesMoney = $user->hasPermission('projects.profitability.view');
-        if (! $seesMoney && ! $user->hasRole(Role::PROJECT_MANAGER)) {
+        $seesAllMemberHours = $seesMoney || $user->hasAnyRole([
+            Role::ADMIN, Role::PROJECT_MANAGER, Role::ACCOUNTANT,
+        ]);
+        if (! $seesAllMemberHours && ! $user->hasRole(Role::TEAM_MEMBER)) {
             throw new ApiException('FORBIDDEN', 403);
         }
 
         $entries = TimeEntry::query()
+            ->where('entry_type', TimeEntry::TYPE_PROJECT)
             ->where('project_id', $project->id)
             ->with(['membership.user', 'task'])
             ->get();
@@ -65,7 +76,9 @@ class ProjectProfitabilityController extends Controller
         $payload = [
             'project' => ['id' => $project->id, 'name' => $project->name],
             'currency' => $project->agency->base_currency,
-            'hours' => $this->hours($project, $entries),
+            'hours' => $this->hours($project, $entries, $seesAllMemberHours
+                ? null
+                : $user->currentMembership()->id),
         ];
 
         if ($seesMoney) {
@@ -75,14 +88,19 @@ class ProjectProfitabilityController extends Controller
         return response()->json(['data' => $payload]);
     }
 
-    private function hours(Project $project, $entries): array
+    private function hours(Project $project, $entries, ?int $onlyMembershipId = null): array
     {
-        $byMember = $entries->groupBy('membership_id')->map(fn ($rows) => [
-            'membership_id' => $rows->first()->membership_id,
-            'name' => $rows->first()->membership?->user?->name,
-            'minutes' => (int) $rows->sum('duration_minutes'),
-            'billable_minutes' => (int) $rows->where('billable', true)->sum('duration_minutes'),
-        ])->values()->all();
+        // DEC-047: a Team Member sees the project scope bar and
+        // totals, but the per-member table is cut to their own row.
+        $byMember = $entries
+            ->when($onlyMembershipId !== null,
+                fn ($rows) => $rows->where('membership_id', $onlyMembershipId))
+            ->groupBy('membership_id')->map(fn ($rows) => [
+                'membership_id' => $rows->first()->membership_id,
+                'name' => $rows->first()->membership?->user?->name,
+                'minutes' => (int) $rows->sum('duration_minutes'),
+                'billable_minutes' => (int) $rows->where('billable', true)->sum('duration_minutes'),
+            ])->values()->all();
 
         $loggedByTask = $entries->whereNotNull('task_id')
             ->groupBy('task_id')

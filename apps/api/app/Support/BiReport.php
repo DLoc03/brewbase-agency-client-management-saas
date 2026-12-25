@@ -333,6 +333,7 @@ class BiReport
             $days = self::daysOverdue($invoice->due_date);
             if ($days <= 0) {
                 $notYetDue += $balance;
+
                 continue;
             }
             $key = $days <= 30 ? '1_30' : ($days <= 60 ? '31_60' : ($days <= 90 ? '61_90' : 'over_90'));
@@ -376,7 +377,11 @@ class BiReport
         $missing = $entries->whereNull('cost_rate_snapshot');
         $missingMinutes = (int) $missing->sum('duration_minutes');
 
-        $unbilled = TimeEntry::query()->where('billable', true)->whereNull('invoice_item_id')->get();
+        // Internal time (Lat 2) is never unbilled billable time.
+        $unbilled = TimeEntry::query()
+            ->where('entry_type', TimeEntry::TYPE_PROJECT)
+            ->where('billable', true)->whereNull('invoice_item_id')->get();
+        $internalMissing = $missing->where('entry_type', TimeEntry::TYPE_INTERNAL);
         $unbilledValue = (float) $unbilled->whereNotNull('billable_rate_snapshot')
             ->sum(fn (TimeEntry $e) => $e->duration_minutes / 60 * (float) $e->billable_rate_snapshot);
 
@@ -403,6 +408,10 @@ class BiReport
                 ? round(($totalMinutes - $missingMinutes) / $totalMinutes * 100, 2) : null,
             'missing_snapshot_minutes' => $missingMinutes,
             'missing_snapshot_entries' => $missing->count(),
+            'internal_minutes' => (int) $entries
+                ->where('entry_type', TimeEntry::TYPE_INTERNAL)->sum('duration_minutes'),
+            'internal_missing_snapshot_minutes' => (int) $internalMissing->sum('duration_minutes'),
+            'internal_missing_snapshot_entries' => $internalMissing->count(),
             'unbilled_billable_minutes' => (int) $unbilled->sum('duration_minutes'),
             'unbilled_billable_entries' => $unbilled->count(),
             'unbilled_estimated_value' => self::fmt($unbilledValue),

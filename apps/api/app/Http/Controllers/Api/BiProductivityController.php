@@ -18,6 +18,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Owner/Admin/PM, own row only otherwise. Unbilled money is
  * Owner-only and omitted from payloads/CSV for everyone else.
  * CSV reuses the exact same queries and scope as the screen.
+ * Lat 2 (BI-102): hour figures split project billable / project
+ * non-billable / internal; internal operating cost is Owner-only
+ * money, cut server-side from JSON and CSV alike; drill-down
+ * carries no money for anyone.
  */
 class BiProductivityController extends Controller
 {
@@ -128,6 +132,10 @@ class BiProductivityController extends Controller
             'client_id' => ['nullable', 'integer'],
             'billable' => ['nullable', 'boolean'],
             'unbilled' => ['nullable', 'boolean'],
+            'entry_type' => ['nullable', 'in:project,internal'],
+            'internal_activity_key' => ['nullable', 'string'],
+            'internal_activity_category_id' => ['nullable', 'integer'],
+            'lead_id' => ['nullable', 'integer'],
         ]);
         $memberships = BiProductivity::memberships($request->user(), $data);
         $allTime = ! empty($data['unbilled']) && empty($data['from']) && empty($data['to']);
@@ -139,14 +147,26 @@ class BiProductivityController extends Controller
                 'started_at', BiReport::utcBounds($period['from'], $period['to'])
             ))
             ->when(! empty($data['project_id']), fn ($q) => $q->where('project_id', $data['project_id']))
-            ->when(! empty($data['client_id']), fn ($q) => $q->whereHas(
-                'project', fn ($p) => $p->where('client_id', $data['client_id'])
+            ->when(! empty($data['client_id']), fn ($q) => $q->where(
+                fn ($inner) => $inner
+                    ->whereHas('project', fn ($p) => $p->where('client_id', $data['client_id']))
+                    ->orWhere('client_id', $data['client_id'])
             ))
+            ->when(! empty($data['entry_type']),
+                fn ($q) => $q->where('entry_type', $data['entry_type']))
+            ->when(! empty($data['internal_activity_key']),
+                fn ($q) => $q->where('internal_activity_key', $data['internal_activity_key']))
+            ->when(! empty($data['internal_activity_category_id']),
+                fn ($q) => $q->where('internal_activity_category_id', $data['internal_activity_category_id']))
+            ->when(! empty($data['lead_id']),
+                fn ($q) => $q->where('lead_id', $data['lead_id']))
             ->when(array_key_exists('billable', $data) && $data['billable'] !== null,
                 fn ($q) => $q->where('billable', (bool) $data['billable']))
             ->when(! empty($data['unbilled']),
-                fn ($q) => $q->where('billable', true)->whereNull('invoice_item_id'))
-            ->with(['membership.user:id,name', 'project:id,name', 'task:id,title'])
+                fn ($q) => $q->where('entry_type', TimeEntry::TYPE_PROJECT)
+                    ->where('billable', true)->whereNull('invoice_item_id'))
+            ->with(['membership.user:id,name', 'project:id,name', 'task:id,title',
+                'internalActivityCategory:id,name', 'client:id,name', 'lead:id,name,company_name'])
             ->orderBy('started_at')->orderBy('id')->get()
             ->map(fn (TimeEntry $e) => [
                 'id' => $e->id,
@@ -156,10 +176,19 @@ class BiProductivityController extends Controller
                 'project_name' => $e->project?->name,
                 'task_id' => $e->task_id,
                 'task_title' => $e->task?->title,
+                'entry_type' => $e->entry_type,
+                'internal_activity_key' => $e->internal_activity_key,
+                'internal_activity_category_id' => $e->internal_activity_category_id,
+                'internal_activity_category_name' => $e->internalActivityCategory?->name,
+                'client_id' => $e->client_id,
+                'client_name' => $e->client?->name,
+                'lead_id' => $e->lead_id,
+                'lead_name' => $e->lead?->name,
                 'started_at' => $e->started_at?->toIso8601String(),
                 'duration_minutes' => $e->duration_minutes,
                 'billable' => $e->billable,
-                'unbilled' => $e->billable && $e->invoice_item_id === null,
+                'unbilled' => $e->entry_type === TimeEntry::TYPE_PROJECT
+                    && $e->billable && $e->invoice_item_id === null,
                 'age_days' => BiProductivity::entryAgeDays($e),
                 'missing_snapshot' => $e->cost_rate_snapshot === null,
             ]);
@@ -167,7 +196,15 @@ class BiProductivityController extends Controller
         return response()->json(['data' => [
             'rows' => $rows->values()->all(),
             'total_minutes' => (int) $rows->sum('duration_minutes'),
-            'billable_minutes' => (int) $rows->where('billable', true)->sum('duration_minutes'),
+            'billable_minutes' => (int) $rows
+                ->where('entry_type', TimeEntry::TYPE_PROJECT)
+                ->where('billable', true)->sum('duration_minutes'),
+            'project_non_billable_minutes' => (int) $rows
+                ->where('entry_type', TimeEntry::TYPE_PROJECT)
+                ->where('billable', false)->sum('duration_minutes'),
+            'internal_minutes' => (int) $rows
+                ->where('entry_type', TimeEntry::TYPE_INTERNAL)
+                ->sum('duration_minutes'),
         ]]);
     }
 
@@ -208,14 +245,18 @@ class BiProductivityController extends Controller
         $money = BiProductivity::seesMoney($request->user());
         $vi = ($data['locale'] ?? 'vi') === 'vi';
         $headers = $vi
-            ? ['Thành viên', 'Giờ đã ghi (phút)', 'Giờ tính phí (phút)', 'Giờ không tính phí (phút)',
+            ? ['Thành viên', 'Giờ đã ghi (phút)', 'Giờ dự án tính phí (phút)',
+                'Giờ dự án không tính phí (phút)', 'Giờ nội bộ (phút)',
                 'Tỉ lệ giờ tính phí %', 'Sức chứa kỳ (phút)', 'Mức dùng sức chứa %',
                 'Giờ cam kết tuần (phút)', 'Giờ chưa xuất (phút)']
-            : ['Member', 'Logged minutes', 'Billable minutes', 'Non-billable minutes',
+            : ['Member', 'Logged minutes', 'Project billable minutes',
+                'Project non-billable minutes', 'Internal minutes',
                 'Billable ratio %', 'Period capacity minutes', 'Capacity utilization %',
                 'Committed week minutes', 'Unbilled minutes'];
         if ($money) {
             $headers[] = $vi ? 'Giá trị giờ chưa xuất' : 'Unbilled estimated value';
+            $headers[] = $vi ? 'Chi phí giờ nội bộ' : 'Internal time cost';
+            $headers[] = $vi ? 'Giờ nội bộ thiếu snapshot (phút)' : 'Internal missing-snapshot minutes';
             $headers[] = $vi ? 'Tiền tệ' : 'Currency';
         }
 
@@ -223,12 +264,15 @@ class BiProductivityController extends Controller
             "bi-productivity-people_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
             $headers,
             collect($rows)->map(function ($r) use ($money) {
-                $row = [$r['name'], $r['logged_minutes'], $r['billable_minutes'],
-                    $r['non_billable_minutes'], $r['billable_ratio_percent'],
+                $row = [$r['name'], $r['logged_minutes'], $r['project_billable_minutes'],
+                    $r['project_non_billable_minutes'], $r['internal_minutes'],
+                    $r['billable_ratio_percent'],
                     $r['period_capacity_minutes'], $r['capacity_utilization_percent'],
                     $r['committed_week']['committed_minutes'], $r['unbilled_minutes']];
                 if ($money) {
                     $row[] = $r['unbilled_estimated_value'];
+                    $row[] = $r['internal_cost'];
+                    $row[] = $r['internal_missing_snapshot_minutes'];
                     $row[] = BiReport::currency();
                 }
 
@@ -245,14 +289,18 @@ class BiProductivityController extends Controller
         $money = BiProductivity::seesMoney($request->user());
         $vi = ($data['locale'] ?? 'vi') === 'vi';
         $headers = $vi
-            ? ['Nhóm', 'Thành viên', 'Giờ đã ghi (phút)', 'Giờ tính phí (phút)',
+            ? ['Nhóm', 'Thành viên', 'Giờ đã ghi (phút)', 'Giờ dự án tính phí (phút)',
+                'Giờ dự án không tính phí (phút)', 'Giờ nội bộ (phút)',
                 'Tỉ lệ giờ tính phí %', 'Sức chứa kỳ (phút)', 'Mức dùng sức chứa %',
                 'Giờ chưa xuất (phút)']
-            : ['Team', 'Members', 'Logged minutes', 'Billable minutes',
+            : ['Team', 'Members', 'Logged minutes', 'Project billable minutes',
+                'Project non-billable minutes', 'Internal minutes',
                 'Billable ratio %', 'Period capacity minutes', 'Capacity utilization %',
                 'Unbilled minutes'];
         if ($money) {
             $headers[] = $vi ? 'Giá trị giờ chưa xuất' : 'Unbilled estimated value';
+            $headers[] = $vi ? 'Chi phí giờ nội bộ' : 'Internal time cost';
+            $headers[] = $vi ? 'Giờ nội bộ thiếu snapshot (phút)' : 'Internal missing-snapshot minutes';
             $headers[] = $vi ? 'Tiền tệ' : 'Currency';
         }
 
@@ -261,11 +309,14 @@ class BiProductivityController extends Controller
             $headers,
             collect($rows)->map(function ($r) use ($money) {
                 $row = [$r['team_name'], $r['member_count'], $r['logged_minutes'],
-                    $r['billable_minutes'], $r['billable_ratio_percent'],
+                    $r['project_billable_minutes'], $r['project_non_billable_minutes'],
+                    $r['internal_minutes'], $r['billable_ratio_percent'],
                     $r['period_capacity_minutes'], $r['capacity_utilization_percent'],
                     $r['unbilled_minutes']];
                 if ($money) {
                     $row[] = $r['unbilled_estimated_value'];
+                    $row[] = $r['internal_cost'];
+                    $row[] = $r['internal_missing_snapshot_minutes'];
                     $row[] = BiReport::currency();
                 }
 
@@ -285,12 +336,15 @@ class BiProductivityController extends Controller
 
         return $this->csv(
             "bi-productivity-trend_{$period['from']->toDateString()}_{$period['to']->toDateString()}.csv",
-            $vi ? ['Kỳ', 'Giờ đã ghi (phút)', 'Giờ tính phí (phút)', 'Giờ không tính phí (phút)',
-                    'Tỉ lệ giờ tính phí %', 'Sức chứa (phút)', 'Mức dùng sức chứa %']
-                : ['Period', 'Logged minutes', 'Billable minutes', 'Non-billable minutes',
+            $vi ? ['Kỳ', 'Giờ đã ghi (phút)', 'Giờ dự án tính phí (phút)',
+                'Giờ dự án không tính phí (phút)', 'Giờ nội bộ (phút)',
+                'Tỉ lệ giờ tính phí %', 'Sức chứa (phút)', 'Mức dùng sức chứa %']
+                : ['Period', 'Logged minutes', 'Project billable minutes',
+                    'Project non-billable minutes', 'Internal minutes',
                     'Billable ratio %', 'Capacity minutes', 'Capacity utilization %'],
             collect($buckets)->map(fn ($b) => [$b['label'], $b['logged_minutes'],
-                $b['billable_minutes'], $b['non_billable_minutes'], $b['billable_ratio_percent'],
+                $b['project_billable_minutes'], $b['project_non_billable_minutes'],
+                $b['internal_minutes'], $b['billable_ratio_percent'],
                 $b['capacity_minutes'], $b['capacity_utilization_percent']])->all()
         );
     }

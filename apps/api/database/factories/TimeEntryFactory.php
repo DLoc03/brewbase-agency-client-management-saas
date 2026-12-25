@@ -26,6 +26,19 @@ class TimeEntryFactory extends Factory
             'billable' => true,
             'note' => null,
             'source' => TimeEntry::SOURCE_MANUAL,
+            'entry_type' => TimeEntry::TYPE_PROJECT,
         ];
+    }
+
+    /** Lat 2 internal time: no project/task, never billable. */
+    public function internal(string $activityKey = 'administration'): static
+    {
+        return $this->state(fn () => [
+            'entry_type' => TimeEntry::TYPE_INTERNAL,
+            'project_id' => null,
+            'task_id' => null,
+            'internal_activity_key' => $activityKey,
+            'billable' => false,
+        ]);
     }
 }

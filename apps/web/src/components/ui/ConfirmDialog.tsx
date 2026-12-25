@@ -20,6 +20,9 @@ type ConfirmRequest = {
   title?: string;
   confirmLabel?: string;
   icon?: string;
+  /** Extra guard for destructive actions: the user must type this
+   * exact text (e.g. the project name) before confirm enables. */
+  typedConfirmation?: string;
 };
 
 type ConfirmFn = (message: string, options?: ConfirmRequest) => Promise<boolean>;
@@ -30,6 +33,7 @@ type PendingConfirm = {
   title?: string;
   confirmLabel?: string;
   icon?: string;
+  typedConfirmation?: string;
 };
 
 const ConfirmContext = createContext<ConfirmFn | null>(null);
@@ -37,18 +41,21 @@ const ConfirmContext = createContext<ConfirmFn | null>(null);
 export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
   const t = useTranslations("Common");
   const [pending, setPending] = useState<PendingConfirm | null>(null);
+  const [typed, setTyped] = useState("");
   const resolveRef = useRef<((value: boolean) => void) | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
   const confirmAction = useCallback<ConfirmFn>((message, options = {}) => {
     return new Promise<boolean>((resolve) => {
       resolveRef.current = resolve;
+      setTyped("");
       setPending({
         message,
         intent: options.intent ?? "delete",
         title: options.title,
         confirmLabel: options.confirmLabel,
         icon: options.icon,
+        typedConfirmation: options.typedConfirmation,
       });
     });
   }, []);
@@ -124,6 +131,26 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                 >
                   {pending.message}
                 </p>
+                {pending.typedConfirmation && (
+                  <div className="mt-4 space-y-2">
+                    <label
+                      htmlFor="confirm-dialog-typed"
+                      className="block text-sm font-medium"
+                    >
+                      {t("confirm.typeToConfirm", {
+                        text: pending.typedConfirmation,
+                      })}
+                    </label>
+                    <input
+                      id="confirm-dialog-typed"
+                      type="text"
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      autoComplete="off"
+                      className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm"
+                    />
+                  </div>
+                )}
                 <div className="mt-6 flex justify-end gap-2">
                   <button
                     ref={cancelRef}
@@ -135,8 +162,12 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
                   </button>
                   <button
                     type="button"
+                    disabled={
+                      !!pending.typedConfirmation &&
+                      typed.trim() !== pending.typedConfirmation.trim()
+                    }
                     onClick={() => settle(true)}
-                    className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors motion-reduce:transition-none ${
+                    className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 ${
                       pending.intent === "primary"
                         ? "bg-primary hover:bg-primary/90"
                         : "bg-red-600 hover:bg-red-700"

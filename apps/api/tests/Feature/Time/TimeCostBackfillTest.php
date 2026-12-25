@@ -605,4 +605,24 @@ class TimeCostBackfillTest extends TestCase
             ->assertJsonPath('data.totals.cost_added', 23.83);
         $this->assertCount(1, $this->auditRows($owner));
     }
+
+    // Lat 5 fix: internal entries (Lat 2) have no project. The
+    // missing list must label them by activity (project null +
+    // activity key/category) — the page crashed on open reading
+    // project.name of an internal row on the first page.
+    public function test_missing_list_labels_internal_entries_without_project(): void
+    {
+        $owner = $this->makeMembershipUser([Role::OWNER]);
+        $project = $this->projectFor($owner);
+        $this->entry($owner, $project, ['project_id' => null,
+            'entry_type' => TimeEntry::TYPE_INTERNAL,
+            'internal_activity_key' => 'accounting', 'billable' => false]);
+
+        $this->as($owner)->getJson('/api/v1/time/backfill/missing')
+            ->assertOk()
+            ->assertJsonPath('data.0.project', null)
+            ->assertJsonPath('data.0.entry_type', 'internal')
+            ->assertJsonPath('data.0.internal_activity_key', 'accounting')
+            ->assertJsonPath('data.0.internal_activity_category', null);
+    }
 }

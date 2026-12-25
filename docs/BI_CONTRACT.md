@@ -266,16 +266,36 @@ operations only — no client/staff ranking, no leaderboard.
   long outlier moves the mean, not the median. Approval rate and
   changes-requested rate share the responded denominator.
 - **On-time %** judges the response agency-calendar date against
-  the **final** `due_date` in force when the client responded.
-  Due-date changes are not audited, so the original deadline and
-  extension count do not exist and are never invented.
+  the **final** `due_date` in force when the client responded
+  (`on_time_final_*`; the plain `on_time_*` keys keep this settled
+  meaning). Since Lat 5 (BI-105) the **original** deadline is
+  judged separately (`on_time_original_*`) over tracked requests
+  that had an original deadline, with the extension count beside
+  both (`extensions_total`, `extended_requests_count`,
+  `extensions_max`; an extension moves an existing deadline
+  later). Responded pre-Lat-5 requests have no known original
+  deadline: they are counted in `original_not_measurable_count`
+  and excluded from the original rate, never zeroed into it.
+  Worked example: original due 10/12, extended to 12/12 then
+  15/12, approved 14/12 reads on-time-original 0/1, on-time-final
+  1/1, extensions 2.
+- **Revision rounds by delivery batch** (`batch_rounds`, Lat 5):
+  for each object approved in the period, the distinct delivery
+  batches that carried a request for it up to that approval —
+  batch 1 sent back and batch 2 approved is 2 rounds, however
+  many requests each batch held; average + 1 / 2 / 3+
+  distribution. A chain containing a pre-Lat-5 request without a
+  batch is `not_measurable_count`, excluded from the average.
+  Text approvals cannot chain across batches and are reported as
+  excluded. A batch holding several files stays incomplete while
+  any file is sent back; the resend is the next batch.
 - **Repeat requests per approved object**: requests on the same
   logical file (`version_group_id`) or milestone up to an approval
-  in the period; average + 1 / 2 / 3+ distribution. There is no
-  explicit hand-over-round relation, so this is not claimed to be
-  the true revision-round count; a later request on an already
-  approved object chains the same way. Text approvals cannot chain
-  and are reported as excluded. **Internal processing** is an
+  in the period; average + 1 / 2 / 3+ distribution, kept for
+  continuity and labelled as requests, not rounds; a later
+  request on an already approved object chains the same way in
+  both figures. Text approvals cannot chain and are reported as
+  excluded. **Internal processing** is an
   estimate only: changes-requested response → next request sent on
   the same object in the period (median/mean/pairs). Preparation
   before the first send and client view time are not stored.
@@ -298,7 +318,10 @@ operations only — no client/staff ranking, no leaderboard.
   Backlog and lock figures are always at read time.
 - **Data quality**: pending without due date, long-wait without
   due date, text requests in cohort, missing
-  `responded_at`/`responded_by` counts.
+  `responded_at`/`responded_by` counts, and (Lat 5) cohort rows
+  predating deadline history / delivery batches
+  (`legacy_without_history_count`, `legacy_without_batch_count`)
+  — the not-measurable population, shown instead of hidden.
 
 Permissions — operational and financial data are independent,
 enforced on API, aggregates, drill-down and CSV:
@@ -321,8 +344,8 @@ Endpoints (staff `/api/v1`, `{data}` envelope; filters
 `from&to&client_id&project_id`):
 
 - `GET /bi/approvals/summary` — period figures + previous +
-  deltas, by object type, repeat requests, pending backlog,
-  locked-file totals, manual unlocks, data quality.
+  deltas, by object type, repeat requests, batch rounds, pending
+  backlog, locked-file totals, manual unlocks, data quality.
 - `GET /bi/approvals/clients`, `GET /bi/approvals/projects` —
   name-ordered rows (no ranking), cohort completion included.
 - `GET /bi/approvals/trend?granularity=week|month` — zero-filled

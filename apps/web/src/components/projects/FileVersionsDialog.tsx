@@ -225,7 +225,7 @@ export function FileVersionsDialog({
                     {v.uploaded_by && (
                       <span className="flex min-w-0 items-center gap-1.5">
                         <Avatar name={v.uploaded_by.name} seed={v.uploaded_by.id} userId={v.uploaded_by.id} surface={surface === "portal" ? "portal" : "app"} className="h-5 w-5 shrink-0 text-[9px]" />
-                        <span className="truncate font-semibold text-foreground">{v.uploaded_by.name}</span>
+                        <span className="truncate font-medium text-foreground">{v.uploaded_by.name}</span>
                       </span>
                     )}
                     <span className="shrink-0">

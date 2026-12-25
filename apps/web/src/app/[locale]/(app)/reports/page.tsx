@@ -558,7 +558,7 @@ function ProjectsTab({
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="truncate font-semibold text-foreground">{r.name}</h3>
+                        <h3 className="truncate font-medium text-foreground">{r.name}</h3>
                         <p className="truncate text-xs text-muted-foreground">{r.client?.name ?? "—"}</p>
                       </div>
                       <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(r.status)}`}>
@@ -768,7 +768,7 @@ function ClientsTab({
                 >
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="truncate font-semibold text-foreground">{r.name}</h3>
+                      <h3 className="truncate font-medium text-foreground">{r.name}</h3>
                     </div>
                     <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(r.status)}`}>
                       {tClients(`statuses.${r.status}`)}

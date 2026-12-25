@@ -49,6 +49,11 @@ difference next to the figure.
 | Billable rate | Billable minutes over logged minutes, internal time included in the denominator. Distinct from capacity utilisation. | `time_entries.billable` | Period |
 | Project estimated hours ("Tổng giờ dự kiến") | Committed hours of one project in exact minutes, optional; null is missing, never zero. Used percent = lifetime logged / estimate; status `warning_80` at >= 80%, `over_100` above 100%. Pace forecast = logged / task-completion share, null without estimate, logged time or completed tasks; forecast above the commitment flags scope-creep risk. Every change is kept in `project_estimate_history` with old/new, reason and actor. | `projects.estimated_minutes`, `time_entries`, `tasks` | Lifetime |
 
+| Approval on-time, final ("Đúng hạn cuối") | Responded requests whose agency-calendar response date is on or before the final `due_date`, over responded requests carrying a final due date. Cohort by sent date. | `approval_requests.due_date`, `responded_at` | Period |
+| Approval on-time, original ("Đúng hạn gốc") | Same judgement against `original_due_date` pinned at creation, over tracked responded requests that had an original deadline. Pre-Lat-5 rows are not measurable (`original_not_measurable_count`), excluded, never zeroed. Example: original 10/12, extended to 12/12 then 15/12, approved 14/12 = original 0/1, final 1/1. | `approval_requests.original_due_date`, `due_history_tracked_at` | Period |
+| Approval extensions ("Gia hạn") | Deadline moves to a later date with an old date set, from `approval_due_date_changes`; setting the first date or clearing one is a change, not an extension. Reported as total, requests extended and max per request. | `approval_due_date_changes` | Period cohort |
+| Revision rounds by batch ("Vòng sửa theo đợt") | Distinct delivery batches carrying a request for an object up to its approval in the period; batch 1 sent back + batch 2 approved = 2. Chains containing a pre-Lat-5 request without a batch are not measurable and excluded from the average; text approvals cannot chain. A batch with any file sent back is incomplete. | `delivery_batches`, `approval_requests.delivery_batch_id` | Period (approval date) |
+
 ## Worked example (standard scenario)
 
 Labour 170, internal expenses 100, pass-through principal 200 with
@@ -75,6 +80,13 @@ and profitability screens warn with the amounts. No link is ever
 inferred from a hand-written line.
 
 ## Change log
+
+- 2026-12-25 (DEC-045, Lat 5 / BI-105): approval on-time split
+  original vs final deadline with extension counts, and revision
+  rounds by delivery batch defined; pre-Lat-5 rows are not
+  measurable, never invented. Example: original 10/12 extended
+  twice to 15/12, approved 14/12 = original 0/1, final 1/1,
+  extensions 2; batch 1 sent back + batch 2 approved = 2 rounds.
 
 - 2026-12-25 (DEC-045, Lat 4 / BI-104): real capacity defined —
   work schedules (agency default + member override), holidays,

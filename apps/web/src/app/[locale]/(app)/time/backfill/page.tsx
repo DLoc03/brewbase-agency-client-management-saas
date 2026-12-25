@@ -16,6 +16,7 @@ import { useRouter } from "@/i18n/routing";
 import { listProjects, listTasks } from "@/lib/projects/api";
 import type { Project, Task } from "@/lib/projects/types";
 import { listUsers } from "@/lib/team/api";
+import { internalActivityLabel } from "@/lib/time/activity";
 import type { DirectoryUser } from "@/lib/team/types";
 import {
   BACKFILL_MAX_BATCH,
@@ -273,15 +274,25 @@ export default function BackfillPage() {
     <span className="flex min-w-0 items-center gap-3">
       <Avatar name={r.membership.name} seed={r.membership.id} userId={r.membership.user_id} className="h-9 w-9 shrink-0 text-xs" />
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold leading-snug text-foreground">{r.membership.name}</span>
+        <span className="block truncate text-sm font-medium leading-snug text-foreground">{r.membership.name}</span>
         <span className="block truncate text-xs text-muted-foreground">#{r.id}</span>
       </span>
     </span>
   );
 
+  const projectLabel = (r: BackfillMissingEntry | BackfillRecord) =>
+    r.project?.name ??
+    internalActivityLabel(
+      {
+        internal_activity_key: r.internal_activity_key ?? null,
+        internal_activity_category: r.internal_activity_category ?? null,
+      },
+      (k) => t(k)
+    );
+
   const projectCell = (r: BackfillMissingEntry | BackfillRecord) => (
     <span className="min-w-0">
-      <span className="block truncate font-medium text-foreground">{r.project.name}</span>
+      <span className="block truncate font-medium text-foreground">{projectLabel(r)}</span>
       {r.task && (
         <span className="block truncate text-xs text-muted-foreground">{r.task.title}</span>
       )}
@@ -347,7 +358,7 @@ export default function BackfillPage() {
           <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs sm:grid-cols-4">
             <div className="min-w-0">
               <dt className="text-muted-foreground">{t("backfill.fields.projectTask")}</dt>
-              <dd className="truncate font-medium">{r.project.name}</dd>
+              <dd className="truncate font-medium">{projectLabel(r)}</dd>
               {r.task && <dd className="truncate text-muted-foreground">{r.task.title}</dd>}
             </div>
             <div className="min-w-0">

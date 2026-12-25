@@ -502,7 +502,7 @@ export default function TaskDetailPage() {
               <li key={person.id} className="flex items-center gap-3">
                 <Avatar name={person.name} seed={person.id} userId={person.id} surface="app" className="h-8 w-8 shrink-0 text-xs" />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold leading-snug">{person.name}</span>
+                  <span className="block truncate text-sm font-medium leading-snug">{person.name}</span>
                   {person.email ? (
                     <span className="block truncate text-xs text-muted-foreground">{person.email}</span>
                   ) : null}

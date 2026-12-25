@@ -442,6 +442,16 @@ export type ApprovalFigures = {
   on_time_count: number;
   responded_with_due_count: number;
   on_time_rate_percent: number | null;
+  /** Lat 5: final vs original deadline, extensions, legacy rows. */
+  on_time_final_count: number;
+  on_time_final_rate_percent: number | null;
+  on_time_original_count: number;
+  responded_with_original_due_count: number;
+  on_time_original_rate_percent: number | null;
+  original_not_measurable_count: number;
+  extensions_total: number;
+  extended_requests_count: number;
+  extensions_max: number;
   missing_responded_at_count: number;
 };
 
@@ -503,6 +513,13 @@ export type ApprovalSummary = {
       mean_hours: number | null;
     };
   };
+  batch_rounds: {
+    approved_objects_count: number;
+    average_batches_per_approved_object: number | null;
+    distribution: { one: number; two: number; three_plus: number };
+    not_measurable_count: number;
+    text_approvals_excluded_count: number;
+  };
   pending: ApprovalPending;
   locked_files: ApprovalLockedTotals;
   manual_unlocks_count: number;
@@ -512,6 +529,8 @@ export type ApprovalSummary = {
     text_requests_count: number;
     missing_responded_at_count: number;
     missing_responded_by_count: number;
+    legacy_without_history_count: number;
+    legacy_without_batch_count: number;
   };
 };
 

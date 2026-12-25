@@ -45,6 +45,15 @@ class LeaveController extends Controller
         $data = $this->validateFilters($request);
         $rows = $this->scopedQuery($request, $data)
             ->with(['membership.user:id,name', 'confirmedBy.user:id,name'])
+            // Actionable first: pending confirmation on top, then
+            // confirmed, rejected, cancelled last — a cancelled
+            // future record must never sit above a pending one.
+            // Newest start date first inside each status group.
+            ->orderByRaw(
+                'CASE status WHEN ? THEN 0 WHEN ? THEN 1 WHEN ? THEN 2 ELSE 3 END',
+                [LeaveRecord::STATUS_PENDING, LeaveRecord::STATUS_CONFIRMED,
+                    LeaveRecord::STATUS_REJECTED]
+            )
             ->orderByDesc('starts_on')->orderByDesc('id')
             ->limit(500)->get();
 
@@ -231,6 +240,9 @@ class LeaveController extends Controller
                 fn ($q) => $q->where('status', $data['status']))
             ->when($data['from'] ?? null, fn ($q, $v) => $q->where('ends_on', '>=', $v))
             ->when($data['to'] ?? null, fn ($q, $v) => $q->where('starts_on', '<=', $v))
+            // Active holidays before cancelled ones, then by date —
+            // same actionable-first order as the leave list.
+            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [Holiday::STATUS_ACTIVE])
             ->orderBy('starts_on')->orderBy('id')->get();
 
         return response()->json(['data' => [

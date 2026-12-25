@@ -199,7 +199,7 @@ export default function MembersPage() {
                       <span className="flex min-w-0 items-center gap-3">
                         <Avatar name={u.name} seed={u.id} userId={u.id} surface="app" className="h-9 w-9 shrink-0 text-xs" />
                         <span className="min-w-0">
-                          <span className="block truncate text-sm font-semibold leading-snug text-foreground">{u.name}</span>
+                          <span className="block truncate text-sm font-medium leading-snug text-foreground">{u.name}</span>
                           <span className="block truncate text-xs text-muted-foreground">{u.email}</span>
                         </span>
                       </span>
@@ -262,7 +262,7 @@ export default function MembersPage() {
                 <div className="flex items-start justify-between gap-2">
                   <Avatar name={u.name} seed={u.id} userId={u.id} surface="app" className="h-10 w-10 text-sm" />
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-semibold leading-snug">{u.name}</h3>
+                    <h3 className="truncate text-sm font-medium leading-snug">{u.name}</h3>
                     <p className="truncate text-xs text-muted-foreground">{u.email}</p>
                     {u.job_title && <p className="truncate text-xs text-muted-foreground">{u.job_title}</p>}
                   </div>

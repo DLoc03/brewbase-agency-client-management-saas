@@ -11,6 +11,7 @@ use App\Models\Team;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Models\WorkSchedule;
+use App\Support\Tenant;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -568,5 +569,43 @@ class LeaveCapacityLat4Test extends TestCase
         $this->assertNull($row['utilization_percent']);
         $this->assertSame(0, LeaveRecord::query()->withoutGlobalScopes()->count());
         $this->assertSame(0, Holiday::query()->withoutGlobalScopes()->count());
+    }
+
+    // Lat 5 fix: the leave list is actionable-first — pending
+    // confirmation on top, cancelled last — so a cancelled future
+    // record never sits above a pending one. Newest start first
+    // inside each status group.
+    public function test_leave_list_pending_first_cancelled_last(): void
+    {
+        $ctx = $this->team();
+        $member = $ctx['member'];
+        $mk = fn (string $status, string $starts) => LeaveRecord::create([
+            'agency_id' => $ctx['agency_id'],
+            'membership_id' => $member->testMembership->id,
+            'type' => LeaveRecord::TYPE_ANNUAL,
+            'starts_on' => $starts, 'ends_on' => $starts,
+            'status' => $status,
+        ]);
+        // Bypass reason: fixture rows are written directly with an
+        // explicit agency_id; the read below goes through the API.
+        $cancelledFuture = Tenant::run(
+            $ctx['agency_id'], fn () => $mk(LeaveRecord::STATUS_CANCELLED, '2027-02-01')
+        );
+        $pending = Tenant::run(
+            $ctx['agency_id'], fn () => $mk(LeaveRecord::STATUS_PENDING, '2026-12-28')
+        );
+        $confirmed = Tenant::run(
+            $ctx['agency_id'], fn () => $mk(LeaveRecord::STATUS_CONFIRMED, '2027-01-15')
+        );
+        $pendingNewer = Tenant::run(
+            $ctx['agency_id'], fn () => $mk(LeaveRecord::STATUS_PENDING, '2027-01-20')
+        );
+
+        $rows = $this->as($ctx['owner'])->getJson('/api/v1/leave-records')
+            ->assertOk()->json('data.rows');
+        $this->assertSame(
+            [$pendingNewer->id, $pending->id, $confirmed->id, $cancelledFuture->id],
+            collect($rows)->pluck('id')->all()
+        );
     }
 }

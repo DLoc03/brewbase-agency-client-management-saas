@@ -31,6 +31,7 @@ import {
 import { DownloadLockChip } from "@/components/projects/DownloadLockChip";
 import { ApprovalDueChip } from "@/components/projects/ApprovalDueChip";
 import { ApprovalDates } from "@/components/projects/ApprovalDates";
+import { ApprovalBatchHistory } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
 import { TaskAvatarGroup } from "@/components/projects/TaskAvatarGroup";
 import { HelpHint } from "@/components/ui/HelpHint";
@@ -178,7 +179,14 @@ export default function ProjectDetailPage() {
   const [portalApprovalDue, setPortalApprovalDue] = useState("");
   const [editingDueId, setEditingDueId] = useState<number | null>(null);
   const [editingDueValue, setEditingDueValue] = useState("");
+  const [editingDueReason, setEditingDueReason] = useState("");
   const [savingDue, setSavingDue] = useState(false);
+  // Lat 5 (BI-105): delivery batch for the next send — "" auto-
+  // creates one batch per send, "new" names a new batch, an id
+  // joins that existing batch.
+  const [deliveryBatches, setDeliveryBatches] = useState<any[]>([]);
+  const [portalApprovalBatch, setPortalApprovalBatch] = useState("");
+  const [portalApprovalBatchTitle, setPortalApprovalBatchTitle] = useState("");
 
   // task filters
   const [taskStatus, setTaskStatus] = useState("");
@@ -281,17 +289,19 @@ export default function ProjectDetailPage() {
           return [];
         }
       };
-      const [files, comments, approvals, history] = await Promise.all([
+      const [files, comments, approvals, history, batches] = await Promise.all([
         fetchJson(`/api/projects/${id}/files?per_page=100`),
         fetchJson(`/api/projects/${id}/portal-comments?per_page=100`),
         fetchJson(`/api/projects/${id}/approvals?per_page=100`),
         fetchJson(`/api/projects/${id}/history?per_page=100`),
+        fetchJson(`/api/projects/${id}/delivery-batches`),
       ]);
       if (cancelled) return;
       setPortalFiles(files);
       setPortalComments(comments);
       setPortalApprovals(approvals);
       setPortalHistory(history);
+      setDeliveryBatches(Array.isArray(batches) ? batches : []);
     };
     loadPortal();
     return () => { cancelled = true; };
@@ -906,11 +916,11 @@ export default function ProjectDetailPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.client")}</p>
-            <p className="break-words text-sm font-semibold">{project.client?.name ?? "—"}</p>
+            <p className="break-words text-sm font-medium">{project.client?.name ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.manager")}</p>
-            <p className="break-words text-sm font-semibold">{project.project_manager?.name ?? "—"}</p>
+            <p className="break-words text-sm font-medium">{project.project_manager?.name ?? "—"}</p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{t("fields.startDate")}</p>
@@ -1536,7 +1546,7 @@ export default function ProjectDetailPage() {
                             <span className="flex min-w-0 items-center gap-1.5">
                               <Avatar name={f.uploaded_by.name} seed={f.uploaded_by.id} userId={f.uploaded_by.id} surface="app" className="h-5 w-5 shrink-0 text-[9px]" />
                               <span className="truncate">
-                                <span className="font-semibold text-foreground">{f.uploaded_by.name}</span>
+                                <span className="font-medium text-foreground">{f.uploaded_by.name}</span>
                                 {" · "}
                                 {Number.isNaN(Date.parse(String(f.created_at)))
                                   ? String(f.created_at).slice(0, 10)
@@ -1680,8 +1690,8 @@ export default function ProjectDetailPage() {
                 <form onSubmit={async (e) => {
                   e.preventDefault();
                   if (!portalApprovalTitle.trim() && !portalApprovalFileId) return;
-                  const res = await fetch(`/api/projects/${id}/approvals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: portalApprovalTitle.trim() || undefined, description: portalApprovalDesc.trim() || undefined, file_id: portalApprovalFileId ? Number(portalApprovalFileId) : undefined, due_date: portalApprovalDue || undefined }) });
-                  if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => [b.data, ...prev]); setPortalApprovalTitle(""); setPortalApprovalDesc(""); setPortalApprovalFileId(""); setPortalApprovalDue(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Approval failed"); }
+                  const res = await fetch(`/api/projects/${id}/approvals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: portalApprovalTitle.trim() || undefined, description: portalApprovalDesc.trim() || undefined, file_id: portalApprovalFileId ? Number(portalApprovalFileId) : undefined, due_date: portalApprovalDue || undefined, delivery_batch_id: portalApprovalBatch && portalApprovalBatch !== "new" ? Number(portalApprovalBatch) : undefined, batch_title: portalApprovalBatch === "new" ? portalApprovalBatchTitle.trim() || undefined : undefined }) });
+                  if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => [b.data, ...prev]); if (b.data?.delivery_batch) setDeliveryBatches((prev) => prev.some((x) => x.id === b.data.delivery_batch.id) ? prev : [{ ...b.data.delivery_batch, requests_count: 1 }, ...prev]); setPortalApprovalTitle(""); setPortalApprovalDesc(""); setPortalApprovalFileId(""); setPortalApprovalDue(""); setPortalApprovalBatch(""); setPortalApprovalBatchTitle(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Approval failed"); }
                 }} className="space-y-2 rounded-md bg-muted/30 p-3">
                   <input value={portalApprovalTitle} onChange={(e) => setPortalApprovalTitle(e.target.value)} placeholder={t("portal.approvals")} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" />
                   <textarea value={portalApprovalDesc} onChange={(e) => setPortalApprovalDesc(e.target.value)} rows={2} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" placeholder={t("fields.description")} />
@@ -1695,6 +1705,24 @@ export default function ProjectDetailPage() {
                     className="w-full"
                     ariaLabel={t("portal.attachFile")}
                   />
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">{t("portal.batch")}</label>
+                    <Select
+                      value={portalApprovalBatch}
+                      onValueChange={setPortalApprovalBatch}
+                      options={[
+                        { value: "", label: t("portal.batchAuto") },
+                        { value: "new", label: t("portal.batchNew") },
+                        ...deliveryBatches.map((b: any) => ({ value: String(b.id), label: `${b.title || t("portal.batchLabel", { id: b.id })} · ${t(`portal.batchStatuses.${b.status}`)}` })),
+                      ]}
+                      className="w-full"
+                      ariaLabel={t("portal.batch")}
+                    />
+                    {portalApprovalBatch === "new" && (
+                      <input value={portalApprovalBatchTitle} onChange={(e) => setPortalApprovalBatchTitle(e.target.value)} placeholder={t("portal.batchTitle")} className="mt-2 w-full rounded-md border border-border bg-white px-3 py-2 text-sm" />
+                    )}
+                    <p className="mt-1 text-xs text-muted-foreground">{t("portal.batchHint")}</p>
+                  </div>
                   <div>
                     <label htmlFor="approval-due-date" className="mb-1 block text-xs font-medium text-muted-foreground">{t("portal.dueDate")}</label>
                     <input id="approval-due-date" type="date" value={portalApprovalDue} onChange={(e) => setPortalApprovalDue(e.target.value)} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:w-auto" />
@@ -1725,6 +1753,7 @@ export default function ProjectDetailPage() {
                       </div>
                       {a.description && <p className="mt-1 text-muted-foreground">{a.description}</p>}
                       <ApprovalDates approval={a} timeZone={session?.agency?.timezone} className="mt-1 text-xs tabular-nums text-muted-foreground" />
+                      <ApprovalBatchHistory approval={a} className="mt-1" />
                       {a.response_comment && a.responded_at && (
                         <div className="mt-3 rounded-lg bg-muted/50 px-3 py-2">
                           <div className="flex items-center gap-2">
@@ -1742,7 +1771,7 @@ export default function ProjectDetailPage() {
                       )}
                       {canManagePortalApprovals && a.status === "pending" && editingDueId !== a.id && (
                         <div className="mt-2 flex flex-wrap items-center gap-3">
-                          <button type="button" onClick={() => { setEditingDueId(a.id); setEditingDueValue(a.due_date ?? ""); setPortalError(null); }} className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-violet-700 hover:underline"><Icon name="clock" className="h-3.5 w-3.5" /> {t("portal.editDue")}</button>
+                          <button type="button" onClick={() => { setEditingDueId(a.id); setEditingDueValue(a.due_date ?? ""); setEditingDueReason(""); setPortalError(null); }} className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-violet-700 hover:underline"><Icon name="clock" className="h-3.5 w-3.5" /> {t("portal.editDue")}</button>
                           <button type="button" onClick={async () => {
                             await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "DELETE" });
                             setPortalApprovals((prev) => prev.filter((x) => x.id !== a.id));
@@ -1752,9 +1781,10 @@ export default function ProjectDetailPage() {
                       {canManagePortalApprovals && a.status === "pending" && editingDueId === a.id && (
                         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted/40 p-3">
                           <input type="date" aria-label={t("portal.dueDate")} value={editingDueValue} onChange={(e) => setEditingDueValue(e.target.value)} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:w-auto" />
+                          <input type="text" aria-label={t("portal.dueReason")} value={editingDueReason} onChange={(e) => setEditingDueReason(e.target.value)} placeholder={t("portal.dueReasonPlaceholder")} maxLength={1000} className="w-full min-w-0 flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm" />
                           <button type="button" disabled={savingDue} onClick={async () => {
                             setSavingDue(true);
-                            const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: editingDueValue || null }) });
+                            const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: editingDueValue || null, reason: editingDueReason.trim() || undefined }) });
                             setSavingDue(false);
                             if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => prev.map((x) => (x.id === a.id ? b.data : x))); setEditingDueId(null); }
                             else setPortalError(c(`approvalDue.${approvalDueErrorKey(res.status)}`));
@@ -1762,7 +1792,7 @@ export default function ProjectDetailPage() {
                           {a.due_date && (
                             <button type="button" disabled={savingDue} onClick={async () => {
                               setSavingDue(true);
-                              const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: null }) });
+                              const res = await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ due_date: null, reason: editingDueReason.trim() || undefined }) });
                               setSavingDue(false);
                               if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => prev.map((x) => (x.id === a.id ? b.data : x))); setEditingDueId(null); }
                               else setPortalError(c(`approvalDue.${approvalDueErrorKey(res.status)}`));

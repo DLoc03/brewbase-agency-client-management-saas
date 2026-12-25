@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToAgency;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -31,6 +32,13 @@ class ApprovalRequest extends Model
         self::STATUS_CHANGES_REQUESTED,
     ];
 
+    /** Relations every approval payload carries (staff + Portal). */
+    public const RESOURCE_RELATIONS = [
+        'creator', 'responder', 'file', 'agency',
+        'deliveryBatch.approvalRequests:id,delivery_batch_id,status',
+        'dueDateChanges.changer:id,name',
+    ];
+
     /** Decisions a client may send when responding. */
     public const DECISIONS = [
         self::STATUS_APPROVED,
@@ -42,6 +50,8 @@ class ApprovalRequest extends Model
         'description', 'created_by', 'status', 'response_comment',
         'responded_by', 'responded_at', 'due_date',
         'reminder_due_sent_at', 'reminder_overdue_sent_at',
+        'delivery_batch_id', 'original_due_date',
+        'due_history_tracked_at',
     ];
 
     protected function casts(): array
@@ -51,6 +61,8 @@ class ApprovalRequest extends Model
             'due_date' => 'date',
             'reminder_due_sent_at' => 'datetime',
             'reminder_overdue_sent_at' => 'datetime',
+            'original_due_date' => 'date',
+            'due_history_tracked_at' => 'datetime',
         ];
     }
 
@@ -77,6 +89,43 @@ class ApprovalRequest extends Model
     public function responder(): BelongsTo
     {
         return $this->belongsTo(User::class, 'responded_by');
+    }
+
+    public function deliveryBatch(): BelongsTo
+    {
+        return $this->belongsTo(DeliveryBatch::class, 'delivery_batch_id');
+    }
+
+    public function dueDateChanges(): HasMany
+    {
+        return $this->hasMany(ApprovalDueDateChange::class)
+            ->orderBy('created_at')->orderBy('id');
+    }
+
+    /**
+     * Lat 5 (BI-105): requests created since due-date history
+     * shipped carry due_history_tracked_at; older rows keep it null
+     * and their original deadline / batch are unknown — reported as
+     * not measurable, never reconstructed.
+     */
+    public function historyTracked(): bool
+    {
+        return $this->due_history_tracked_at !== null;
+    }
+
+    /** Extensions = deadline moves to a later date (old set). */
+    public function extensionCount(): int
+    {
+        if (isset($this->attributes['extension_count'])) {
+            return (int) $this->attributes['extension_count'];
+        }
+        $changes = $this->relationLoaded('dueDateChanges')
+            ? $this->dueDateChanges
+            : $this->dueDateChanges()->get();
+
+        return $changes->filter(
+            fn (ApprovalDueDateChange $c) => $c->isExtension()
+        )->count();
     }
 
     public function isPending(): bool

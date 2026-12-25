@@ -20,18 +20,22 @@ use Illuminate\Support\Collection;
  * Settled 2026-12-17 (all six spec questions per the proposed
  * defaults, plus the nine review supplements): cohort by sent date
  * with the completion rate always beside response metrics; median
- * is the headline, mean secondary; on-time judged against the
- * final due_date (due-date changes are not audited, so the original
- * deadline and extension count do not exist and are never
- * invented); pending groups are never merged into one overdue
- * warning; operational and financial data are permissioned
- * independently — money keys are omitted from payloads/CSV without
- * `invoices.view`, and `invoices.view` alone never opens BI-3.
+ * is the headline, mean secondary; pending groups are never merged
+ * into one overdue warning; operational and financial data are
+ * permissioned independently — money keys are omitted from
+ * payloads/CSV without `invoices.view`, and `invoices.view` alone
+ * never opens BI-3.
  *
- * The repeat-request figure counts requests on the same object
- * (logical file or milestone) up to an approval. There is no
- * explicit hand-over-round relation in the domain, so it is not
- * claimed to be the true revision-round count.
+ * Lat 5 (BI-105) adds due-date history and delivery batches:
+ * on-time is judged against the original deadline and the final
+ * deadline separately, with the extension count beside them, and
+ * revision rounds count distinct delivery batches per approved
+ * object (batch 1 sent back, batch 2 approved = 2 rounds). Rows
+ * created before Lat 5 carry no original deadline and no batch;
+ * they are counted as not measurable and excluded from those
+ * rates — history is never invented. The older repeat-request
+ * figure stays for continuity and is labelled as requests, not
+ * rounds.
  */
 class BiApprovals
 {
@@ -95,13 +99,23 @@ class BiApprovals
     {
         return self::query($user, $filters)
             ->select(['id', 'agency_id', 'project_id', 'file_id', 'milestone_id',
-                'status', 'created_at', 'responded_at', 'responded_by', 'due_date'])
+                'status', 'created_at', 'responded_at', 'responded_by', 'due_date',
+                'original_due_date', 'due_history_tracked_at', 'delivery_batch_id'])
+            ->tap(fn (Builder $q) => self::withExtensionCount($q))
             ->whereBetween('created_at', BiReport::utcBounds($period['from'], $period['to']))
             ->with(['project:id,client_id,name', 'project.client:id,name',
                 'file:id,version_group_id,version_number,original_name',
                 'milestone:id,name'])
             ->orderBy('created_at')->orderBy('id')
             ->get();
+    }
+
+    /** Extension count per request in one subquery (no N+1). */
+    public static function withExtensionCount(Builder $query): Builder
+    {
+        return $query->withCount(['dueDateChanges as extension_count' => fn (Builder $q) => $q
+            ->whereNotNull('old_due_date')->whereNotNull('new_due_date')
+            ->whereColumn('new_due_date', '>', 'old_due_date')]);
     }
 
     public static function objectType(ApprovalRequest $r): string
@@ -137,8 +151,19 @@ class BiApprovals
             ->sort()->values();
         $withDue = $timed->whereNotNull('due_date');
         $tz = BiReport::timezone();
-        $onTime = $withDue->filter(fn (ApprovalRequest $r) => $r->responded_at->copy()
-            ->setTimezone($tz)->toDateString() <= $r->due_date->toDateString())->count();
+        $respondedOn = fn (ApprovalRequest $r) => $r->responded_at->copy()
+            ->setTimezone($tz)->toDateString();
+        $onTime = $withDue->filter(fn (ApprovalRequest $r) => $respondedOn($r)
+            <= $r->due_date->toDateString())->count();
+        // Lat 5: original-deadline on-time only over tracked rows
+        // that had an original deadline; legacy rows (no tracking)
+        // are not measurable, tracked rows without an original
+        // deadline simply have nothing to judge.
+        $withOriginal = $timed->filter(fn (ApprovalRequest $r) => $r->historyTracked()
+            && $r->original_due_date !== null);
+        $onTimeOriginal = $withOriginal->filter(fn (ApprovalRequest $r) => $respondedOn($r)
+            <= $r->original_due_date->toDateString())->count();
+        $extensions = $responded->map(fn (ApprovalRequest $r) => $r->extensionCount());
 
         return [
             'sent_count' => $sent,
@@ -158,6 +183,24 @@ class BiApprovals
             'responded_with_due_count' => $withDue->count(),
             'on_time_rate_percent' => $withDue->count() > 0
                 ? round($onTime / $withDue->count() * 100, 2) : null,
+            // Explicit final-deadline aliases (Lat 5): the plain
+            // on_time_* keys above keep their settled meaning.
+            'on_time_final_count' => $onTime,
+            'on_time_final_rate_percent' => $withDue->count() > 0
+                ? round($onTime / $withDue->count() * 100, 2) : null,
+            'on_time_original_count' => $onTimeOriginal,
+            'responded_with_original_due_count' => $withOriginal->count(),
+            'on_time_original_rate_percent' => $withOriginal->count() > 0
+                ? round($onTimeOriginal / $withOriginal->count() * 100, 2) : null,
+            // Responded in cohort whose original deadline is
+            // unknown (pre-Lat-5 rows): reported, never zeroed into
+            // the original rate.
+            'original_not_measurable_count' => $timed->filter(
+                fn (ApprovalRequest $r) => ! $r->historyTracked()
+            )->count(),
+            'extensions_total' => (int) $extensions->sum(),
+            'extended_requests_count' => $extensions->filter(fn ($c) => $c > 0)->count(),
+            'extensions_max' => (int) ($extensions->max() ?? 0),
             'missing_responded_at_count' => $responded->count() - $timed->count(),
         ];
     }
@@ -282,6 +325,73 @@ class BiApprovals
             'pairs_count' => $gaps->count(),
             'median_hours' => self::median($gaps),
             'mean_hours' => $gaps->isNotEmpty() ? round($gaps->avg(), 2) : null,
+        ];
+    }
+
+    /**
+     * Revision rounds by delivery batch (Lat 5, BI-105): for each
+     * object approved in the period, count the distinct batches
+     * that carried a request for it up to that approval — batch 1
+     * sent back for changes and batch 2 approved reads as 2 rounds,
+     * however many requests each batch held. An object whose chain
+     * contains a pre-Lat-5 request without a batch is not
+     * measurable and is counted apart, never averaged in. Text
+     * approvals still cannot chain across batches and are reported
+     * as excluded.
+     */
+    public static function batchRoundFigures(User $user, array $period, array $filters = []): array
+    {
+        $bounds = BiReport::utcBounds($period['from'], $period['to']);
+        $approvedInPeriod = self::query($user, $filters)
+            ->where('status', ApprovalRequest::STATUS_APPROVED)
+            ->whereBetween('responded_at', $bounds)
+            ->with('file:id,version_group_id')
+            ->orderBy('responded_at')->orderBy('id')->get();
+        $textExcluded = $approvedInPeriod->filter(fn ($r) => self::objectKey($r) === null)->count();
+        $chained = $approvedInPeriod->filter(fn ($r) => self::objectKey($r) !== null);
+
+        $fileGroups = $chained->filter(fn ($r) => $r->file_id)
+            ->map(fn ($r) => $r->file?->version_group_id ?? $r->file_id)->unique();
+        $milestoneIds = $chained->pluck('milestone_id')->filter()->unique();
+        $siblings = collect();
+        if ($fileGroups->isNotEmpty() || $milestoneIds->isNotEmpty()) {
+            $siblings = self::query($user, $filters)
+                ->where(function (Builder $q) use ($fileGroups, $milestoneIds) {
+                    $q->when($fileGroups->isNotEmpty(), fn (Builder $w) => $w->orWhereHas(
+                        'file', fn (Builder $f) => $f->whereIn('version_group_id', $fileGroups)
+                    ))->when($milestoneIds->isNotEmpty(), fn (Builder $w) => $w
+                        ->orWhereIn('milestone_id', $milestoneIds));
+                })
+                ->with('file:id,version_group_id')
+                ->orderBy('created_at')->orderBy('id')->get()
+                ->groupBy(fn (ApprovalRequest $r) => self::objectKey($r));
+        }
+
+        $rounds = collect();
+        $notMeasurable = 0;
+        foreach ($chained as $approval) {
+            $chain = $siblings->get(self::objectKey($approval), collect())
+                ->filter(fn (ApprovalRequest $r) => $r->created_at->lte($approval->created_at)
+                    && ($r->created_at->lt($approval->created_at) || $r->id <= $approval->id));
+            if ($chain->contains(fn (ApprovalRequest $r) => $r->delivery_batch_id === null)) {
+                $notMeasurable++;
+
+                continue;
+            }
+            $rounds->push($chain->pluck('delivery_batch_id')->unique()->count());
+        }
+
+        return [
+            'approved_objects_count' => $rounds->count(),
+            'average_batches_per_approved_object' => $rounds->isNotEmpty()
+                ? round($rounds->avg(), 2) : null,
+            'distribution' => [
+                'one' => $rounds->filter(fn ($c) => $c === 1)->count(),
+                'two' => $rounds->filter(fn ($c) => $c === 2)->count(),
+                'three_plus' => $rounds->filter(fn ($c) => $c >= 3)->count(),
+            ],
+            'not_measurable_count' => $notMeasurable,
+            'text_approvals_excluded_count' => $textExcluded,
         ];
     }
 
@@ -465,6 +575,12 @@ class BiApprovals
             )->count(),
             'missing_responded_at_count' => $responded->whereNull('responded_at')->count(),
             'missing_responded_by_count' => $responded->whereNull('responded_by')->count(),
+            // Lat 5: pre-history rows in the cohort — original
+            // deadline and batch unknown, shown as not measurable.
+            'legacy_without_history_count' => $cohort->filter(
+                fn ($r) => ! $r->historyTracked()
+            )->count(),
+            'legacy_without_batch_count' => $cohort->whereNull('delivery_batch_id')->count(),
         ];
     }
 }

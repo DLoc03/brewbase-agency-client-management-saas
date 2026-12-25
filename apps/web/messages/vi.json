@@ -893,7 +893,27 @@
       "editDue": "Đổi hạn duyệt",
       "saveDue": "Lưu hạn",
       "clearDue": "Bỏ hạn",
-      "cancelEditDue": "Huỷ"
+      "cancelEditDue": "Huỷ",
+      "batch": "Đợt bàn giao",
+      "batchAuto": "Đợt mới cho lần gửi này (tự động)",
+      "batchNew": "Đợt mới có tên…",
+      "batchTitle": "Tên đợt (không bắt buộc)",
+      "batchHint": "Các yêu cầu gửi cùng nhau thuộc một đợt; vòng sửa được đo theo đợt. Để tự động thì mỗi lần gửi tạo một đợt.",
+      "batchLabel": "Đợt #{id}",
+      "batchStatuses": {
+        "pending": "Đợt đang chờ",
+        "changes_requested": "Đợt bị yêu cầu sửa",
+        "completed": "Đợt đã hoàn tất"
+      },
+      "originalDue": "Hạn gốc {date}",
+      "extensionsCount": "Gia hạn {count} lần",
+      "dueHistory": "Lịch sử hạn duyệt",
+      "dueChange": "{old} → {new}",
+      "dueChangeBy": "bởi {name}",
+      "dueNoDate": "không có hạn",
+      "historyNotMeasurable": "Gửi trước khi có lịch sử hạn — hạn gốc chưa đo được.",
+      "dueReason": "Lý do đổi hạn (không bắt buộc)",
+      "dueReasonPlaceholder": "vd: khách xin thêm thời gian"
     }
   },
   "Leads": {
@@ -1832,7 +1852,12 @@
         "respondedOf": "{responded}/{sent} đã phản hồi",
         "meanSub": "trung bình {value} — một trường hợp chờ dài kéo trung bình, trung vị đứng yên",
         "approvalSplit": "duyệt {approved} · yêu cầu sửa {changes}",
-        "onTimeSplit": "{onTime}/{withDue} phản hồi có hạn"
+        "onTimeSplit": "{onTime}/{withDue} phản hồi có hạn",
+        "onTimeFinal": "Đúng hạn cuối",
+        "onTimeOriginal": "Đúng hạn gốc",
+        "onTimeOriginalSplit": "{onTime}/{withDue} phản hồi có hạn gốc được ghi lịch sử",
+        "extensions": "Gia hạn {total} lần trên {count} yêu cầu",
+        "notMeasurable": "{count} phản hồi cũ — hạn gốc chưa đo được"
       },
       "cohortLine": "Đã gửi {sent} · Đã phản hồi {responded} · Vẫn đang chờ {pending} · Hoàn thiện {completion}",
       "cohortNote": "Chỉ số phản hồi tính trên yêu cầu gửi trong kỳ đã có phản hồi; tỷ lệ hoàn thiện cohort đi kèm để không đọc nhầm mẫu còn nhỏ thành khách phản hồi nhanh.",
@@ -1843,7 +1868,8 @@
         "cohort": "Cohort",
         "median": "Trung vị phản hồi",
         "approvalRate": "Tỉ lệ duyệt",
-        "onTime": "Đúng hạn",
+        "onTime": "Đúng hạn cuối",
+        "onTimeOriginal": "Đúng hạn gốc",
         "objectType": "Loại đối tượng"
       },
       "objectTypes": {
@@ -1859,10 +1885,15 @@
         "approvedObjects": "{count} đối tượng được duyệt trong kỳ",
         "distribution": "Duyệt ở yêu cầu 1: {one} · yêu cầu 2: {two} · từ yêu cầu 3: {threePlus}",
         "textExcluded": "{count} yêu cầu văn bản không nối được nên loại khỏi chỉ số này",
-        "limitNote": "Giới hạn diễn giải: hệ thống chưa có quan hệ đợt bàn giao tường minh, một đối tượng đã duyệt rồi phát sinh yêu cầu mới do cập nhật nội dung sẽ bị đếm chung — đây không khẳng định luôn là số vòng sửa thực tế.",
+        "limitNote": "Chỉ số này đếm số yêu cầu, giữ để đối chiếu kỳ cũ. Vòng sửa là chỉ số theo đợt ở dưới; đối tượng đã duyệt rồi phát sinh yêu cầu mới do cập nhật nội dung vẫn bị đếm chung ở cả hai.",
         "internalTitle": "Xử lý nội bộ (ước tính)",
         "internalMedian": "Trung vị {value} từ yêu cầu sửa tới lần gửi vòng sau ({pairs} cặp)",
-        "internalLimit": "Chỉ ước tính được đoạn yêu cầu sửa → gửi vòng sau; thời gian chuẩn bị trước lần gửi đầu và thời gian khách mở xem chưa lưu nên không đo được."
+        "internalLimit": "Chỉ ước tính được đoạn yêu cầu sửa → gửi vòng sau; thời gian chuẩn bị trước lần gửi đầu và thời gian khách mở xem chưa lưu nên không đo được.",
+        "batchTitle": "Vòng sửa theo đợt bàn giao",
+        "batchAverage": "Trung bình {value} đợt cho mỗi đối tượng được duyệt",
+        "batchDistribution": "Duyệt ở đợt 1: {one} · đợt 2: {two} · đợt 3+: {threePlus}",
+        "batchNotMeasurable": "{count} đối tượng được duyệt có lần gửi trước khi có đợt bàn giao — vòng sửa chưa đo được, không tính vào trung bình.",
+        "batchNote": "Một đợt là một lần gửi bàn giao. Đợt chứa nhiều file vẫn chưa hoàn tất khi còn file bị yêu cầu sửa; lần gửi lại là đợt tiếp theo."
       },
       "pending": {
         "title": "Tồn đọng tại thời điểm xem",
@@ -1921,7 +1952,9 @@
         "longWaitNoDue": "{count} yêu cầu chờ trên 14 ngày mà không có hạn.",
         "textRequests": "{count} yêu cầu văn bản trong kỳ không nối vòng lặp được.",
         "missingRespondedAt": "{count} yêu cầu đã phản hồi thiếu thời điểm phản hồi — loại khỏi thời gian phản hồi, không tính 0.",
-        "missingRespondedBy": "{count} yêu cầu đã phản hồi thiếu người phản hồi."
+        "missingRespondedBy": "{count} yêu cầu đã phản hồi thiếu người phản hồi.",
+        "legacyHistory": "{count} yêu cầu trong kỳ có trước lịch sử hạn — hạn gốc chưa đo được.",
+        "legacyBatch": "{count} yêu cầu trong kỳ chưa có đợt bàn giao — vòng sửa của chúng chưa đo được."
       },
       "drill": {
         "responded": "Yêu cầu đã phản hồi",
@@ -3397,7 +3430,7 @@
           },
           {
             "title": "Đổi hoặc bỏ hạn khi còn chờ",
-            "body": "Dùng \"Đổi hạn duyệt\" trên yêu cầu đang chờ. Hạn mới có lượt nhắc riêng; yêu cầu đã phản hồi là cuối cùng."
+            "body": "Dùng \"Đổi hạn duyệt\" trên yêu cầu đang chờ và ghi lý do. Mọi lần đổi được giữ trong lịch sử hạn, hạn gốc được ghim để đo đúng hạn, hạn mới có lượt nhắc riêng; yêu cầu đã phản hồi là cuối cùng. Mỗi lần gửi cũng thuộc một đợt bàn giao — chọn đợt có sẵn cho các file gửi cùng nhau, hoặc để tự động mỗi lần gửi một đợt."
           },
           {
             "title": "Danh sách sắp theo độ gấp",
@@ -4145,11 +4178,11 @@
           },
           {
             "title": "Số yêu cầu trên cùng đối tượng",
-            "body": "Với mỗi đối tượng (cùng file logic hoặc cùng mốc) được duyệt trong kỳ, đếm số yêu cầu trên đối tượng đó tính tới lần duyệt; hiện trung bình và phân bổ duyệt ở yêu cầu 1 / 2 / từ 3. Yêu cầu văn bản không nối được, bị loại và báo số lượng."
+            "body": "Với mỗi đối tượng (cùng file logic hoặc cùng mốc) được duyệt trong kỳ, đếm số yêu cầu trên đối tượng đó tính tới lần duyệt; hiện trung bình và phân bổ duyệt ở yêu cầu 1 / 2 / từ 3. Vòng sửa đếm số đợt bàn giao khác nhau — đợt 1 bị yêu cầu sửa, đợt 2 được duyệt là 2 vòng. Yêu cầu văn bản không nối được, bị loại và báo số lượng; lần gửi trước khi có đợt thì chưa đo được."
           },
           {
             "title": "Giới hạn diễn giải",
-            "body": "Hệ thống chưa có quan hệ đợt bàn giao tường minh: đối tượng đã duyệt rồi phát sinh yêu cầu mới do cập nhật nội dung sẽ bị đếm chung. Đọc như tín hiệu tương đối theo thời gian, không phải số vòng sửa chính xác."
+            "body": "Đối tượng đã duyệt rồi phát sinh yêu cầu mới do cập nhật nội dung vẫn bị đếm chung ở cả hai chỉ số. Đọc như tín hiệu tương đối theo thời gian; đợt chứa nhiều file vẫn chưa hoàn tất khi còn file bị yêu cầu sửa."
           },
           {
             "title": "Dùng để hỏi đúng câu",

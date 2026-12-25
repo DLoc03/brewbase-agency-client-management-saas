@@ -26,6 +26,7 @@ import {
 import { DownloadLockChip } from "@/components/projects/DownloadLockChip";
 import { ApprovalDueChip } from "@/components/projects/ApprovalDueChip";
 import { ApprovalDates } from "@/components/projects/ApprovalDates";
+import { ApprovalBatchHistory, type ApprovalBatchHistoryData } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
 import { sortApprovalsByDue } from "@/lib/projects/approvals";
 import { HelpHint } from "@/components/ui/HelpHint";
@@ -85,7 +86,7 @@ function Dropzone({ onFile, label, error }: { onFile: (f: File) => void; label: 
 }
 
 interface PortalFile { id: number; original_name: string; size_bytes: number; mime_type: string; uploader_kind: string; client_visible: boolean; version_group_id?: number; version_number?: number; is_current_version?: boolean; comments_count?: number; download_locked?: boolean; download_lock?: DownloadLockState | null; created_at: string; uploaded_by?: { id: number; name: string } }
-interface PortalApproval { id: number; title: string; description: string | null; status: string; due_date?: string | null; is_overdue?: boolean; file_version_number?: number | null; response_comment: string | null; responded_at: string | null; created_at: string; created_by?: { id: number; name: string } | null; responded_by?: { id: number; name: string } }
+interface PortalApproval extends ApprovalBatchHistoryData { id: number; title: string; description: string | null; status: string; due_date?: string | null; is_overdue?: boolean; file_version_number?: number | null; response_comment: string | null; responded_at: string | null; created_at: string; created_by?: { id: number; name: string } | null; responded_by?: { id: number; name: string } }
 interface HistoryEvent { type: string; occurred_at: string; [k: string]: unknown }
 interface PortalInvoiceLite { id: number; status: string; total: string | number; paid_total: string | number; balance_due: string | number; project: { id: number; name: string } | null }
 
@@ -528,7 +529,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                 <div className="flex shrink-0 items-center gap-3">
                   <Avatar name={project.project_manager.name} seed={project.project_manager.id} userId={project.project_manager.id} surface="portal" className="h-10 w-10 text-sm" />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{project.project_manager.name}</p>
+                    <p className="truncate text-sm font-medium text-slate-900">{project.project_manager.name}</p>
                     <p className="truncate text-xs text-slate-500">{td("projectManager")}</p>
                   </div>
                 </div>
@@ -783,11 +784,12 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                         {a.created_by && (
                           <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
                             <Avatar name={a.created_by.name} seed={a.created_by.id} userId={a.created_by.id} surface="portal" className="h-5 w-5 shrink-0 text-[9px]" />
-                            <span className="truncate font-semibold text-slate-700">{a.created_by.name}</span>
+                            <span className="truncate font-medium text-slate-700">{a.created_by.name}</span>
                           </p>
                         )}
                         {a.description && <p className="mt-1 text-sm text-slate-500">{a.description}</p>}
                         <ApprovalDates approval={a} timeZone={session?.membership?.agency?.timezone} className="mt-1 text-xs tabular-nums text-slate-500" />
+                        <ApprovalBatchHistory approval={a} className="mt-1" />
                         {a.status === "pending" && (
                           <div className="mt-3 space-y-2">
                             <textarea value={responseComment} onChange={(e) => setResponseComment(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--brand-ink)] focus:ring-2 focus:ring-[var(--brand-ink)]/30" placeholder={t("comment")} />
@@ -846,7 +848,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                           {f.uploaded_by && (
                             <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                               <Avatar name={f.uploaded_by.name} seed={f.uploaded_by.id} userId={f.uploaded_by.id} surface="portal" className="h-5 w-5 shrink-0 text-[9px]" />
-                              <span className="truncate"><span className="font-semibold text-slate-700">{f.uploaded_by.name}</span> · {String(f.created_at).slice(0, 10)}</span>
+                              <span className="truncate"><span className="font-medium text-slate-700">{f.uploaded_by.name}</span> · {String(f.created_at).slice(0, 10)}</span>
                             </p>
                           )}
                           {isDownloadBlocked(f) && (

@@ -893,7 +893,27 @@
       "editDue": "Change deadline",
       "saveDue": "Save deadline",
       "clearDue": "Remove deadline",
-      "cancelEditDue": "Cancel"
+      "cancelEditDue": "Cancel",
+      "batch": "Delivery batch",
+      "batchAuto": "New batch for this send (automatic)",
+      "batchNew": "New named batch…",
+      "batchTitle": "Batch name (optional)",
+      "batchHint": "Requests sent together share one batch; revision rounds are counted in batches. Leaving this automatic creates one batch per send.",
+      "batchLabel": "Batch #{id}",
+      "batchStatuses": {
+        "pending": "Batch pending",
+        "changes_requested": "Batch sent back",
+        "completed": "Batch completed"
+      },
+      "originalDue": "Original deadline {date}",
+      "extensionsCount": "Extended {count} time(s)",
+      "dueHistory": "Deadline history",
+      "dueChange": "{old} → {new}",
+      "dueChangeBy": "by {name}",
+      "dueNoDate": "no deadline",
+      "historyNotMeasurable": "Sent before deadline history existed — original deadline not measurable.",
+      "dueReason": "Reason for the change (optional)",
+      "dueReasonPlaceholder": "e.g. client asked for more time"
     }
   },
   "Leads": {
@@ -1832,7 +1852,12 @@
         "respondedOf": "{responded}/{sent} responded",
         "meanSub": "mean {value} — one long wait pulls the mean, the median stays put",
         "approvalSplit": "approved {approved} · changes requested {changes}",
-        "onTimeSplit": "{onTime}/{withDue} responses with a due date"
+        "onTimeSplit": "{onTime}/{withDue} responses with a due date",
+        "onTimeFinal": "On time vs final deadline",
+        "onTimeOriginal": "On time vs original deadline",
+        "onTimeOriginalSplit": "{onTime}/{withDue} tracked responses with an original deadline",
+        "extensions": "Extensions {total} on {count} request(s)",
+        "notMeasurable": "{count} older response(s) — original deadline not measurable"
       },
       "cohortLine": "Sent {sent} · Responded {responded} · Still pending {pending} · Completion {completion}",
       "cohortNote": "Response figures cover requests sent in the period that have a response; cohort completion travels beside them so a small sample is never read as clients responding fast.",
@@ -1843,7 +1868,8 @@
         "cohort": "Cohort",
         "median": "Median response",
         "approvalRate": "Approval rate",
-        "onTime": "On time",
+        "onTime": "On time (final)",
+        "onTimeOriginal": "On time (original)",
         "objectType": "Object type"
       },
       "objectTypes": {
@@ -1859,10 +1885,15 @@
         "approvedObjects": "{count} objects approved in the period",
         "distribution": "Approved on request 1: {one} · request 2: {two} · request 3+: {threePlus}",
         "textExcluded": "{count} text approvals cannot chain and are excluded from this figure",
-        "limitNote": "Interpretation limit: there is no explicit hand-over-round relation, so a new request on an already approved object after a content update chains the same way — this is not claimed to be the true revision-round count.",
+        "limitNote": "This counts requests, kept for continuity. Revision rounds are the batch figure below; a new request on an already approved object after a content update chains the same way in both.",
         "internalTitle": "Internal processing (estimate)",
         "internalMedian": "Median {value} from changes requested to the next request sent ({pairs} pairs)",
-        "internalLimit": "Only the changes-requested to next-send segment can be estimated; preparation before the first send and client view time are not stored."
+        "internalLimit": "Only the changes-requested to next-send segment can be estimated; preparation before the first send and client view time are not stored.",
+        "batchTitle": "Revision rounds by delivery batch",
+        "batchAverage": "Average {value} batch(es) per approved object",
+        "batchDistribution": "Approved in batch 1: {one} · batch 2: {two} · batch 3+: {threePlus}",
+        "batchNotMeasurable": "{count} approved object(s) include sends from before batches existed — rounds not measurable, excluded from the average.",
+        "batchNote": "A batch is one hand-over send. A batch holding several files stays incomplete while any file is sent back; the resend is the next batch."
       },
       "pending": {
         "title": "Backlog at read time",
@@ -1921,7 +1952,9 @@
         "longWaitNoDue": "{count} requests waited over 14 days with no due date.",
         "textRequests": "{count} text requests in the period cannot chain into repeat figures.",
         "missingRespondedAt": "{count} responded requests miss the response timestamp — excluded from durations, never zeroed.",
-        "missingRespondedBy": "{count} responded requests miss the responder."
+        "missingRespondedBy": "{count} responded requests miss the responder.",
+        "legacyHistory": "{count} request(s) in the period predate deadline history — original deadline not measurable.",
+        "legacyBatch": "{count} request(s) in the period have no delivery batch — revision rounds not measurable for them."
       },
       "drill": {
         "responded": "Responded requests",
@@ -3397,7 +3430,7 @@
           },
           {
             "title": "Move or clear it while pending",
-            "body": "Use \"Change deadline\" on a pending request. A new date gets its own reminder round; responded requests are final."
+            "body": "Use \"Change deadline\" on a pending request and add a reason. Every move is kept in the deadline history, the original deadline stays pinned for on-time measurement, and a new date gets its own reminder round; responded requests are final. Each send also belongs to a delivery batch — pick an existing batch for files sent together, or leave it automatic for one batch per send."
           },
           {
             "title": "Lists sort by urgency",
@@ -4145,11 +4178,11 @@
           },
           {
             "title": "Requests on the same object",
-            "body": "For each object (same logical file or milestone) approved in the period, count requests on that object up to the approval; the average and the 1 / 2 / 3+ distribution are shown. Text approvals cannot chain, are excluded and counted."
+            "body": "For each object (same logical file or milestone) approved in the period, count requests on that object up to the approval; the average and the 1 / 2 / 3+ distribution are shown. Revision rounds count distinct delivery batches instead — batch 1 sent back, batch 2 approved is 2 rounds. Text approvals cannot chain, are excluded and counted; sends from before batches existed are not measurable."
           },
           {
             "title": "Interpretation limit",
-            "body": "There is no explicit hand-over-round relation: a new request on an already approved object after a content update chains the same way. Read it as a relative signal over time, not the exact revision-round count."
+            "body": "A new request on an already approved object after a content update chains the same way in both figures. Read it as a relative signal over time; a batch holding several files stays incomplete while any file is sent back."
           },
           {
             "title": "Ask the right question",

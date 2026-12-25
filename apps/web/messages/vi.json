@@ -255,7 +255,8 @@
       "invoices": "Hoá đơn",
       "reports": "Báo cáo",
       "time": "Giờ công",
-      "insights": "Phân tích kinh doanh"
+      "insights": "Phân tích kinh doanh",
+      "operatingCosts": "Chi phí vận hành"
     },
     "navGroups": {
       "overview": "Tổng quan",
@@ -1562,7 +1563,7 @@
   "BusinessInsights": {
     "title": "Phân tích kinh doanh",
     "subtitle": "Lợi nhuận dự án/khách hàng và dòng tiền từ dữ liệu vận hành đã ghi — nền móng BI-1 (DEC-044).",
-    "noteProfitNotCompany": "Lợi nhuận ở đây là lợi nhuận dự án/khách hàng, chưa phải lãi ròng toàn công ty vì chi phí vận hành cấp agency chưa có trong hệ thống.",
+    "noteProfitNotCompany": "Lợi nhuận dự án chưa phải lãi toàn công ty cho tới khi trừ chi phí giờ nội bộ và chi phí vận hành agency — xem lớp lợi nhuận vận hành bên dưới.",
     "noteDraftSeparate": "Khác Báo cáo cũ: BI-1 tách hoá đơn nháp khỏi doanh thu phát hành, nháp chỉ hiện ở cảnh báo tồn đọng.",
     "tabs": {
       "projects": "Lợi nhuận dự án",
@@ -1612,6 +1613,27 @@
       "outstanding": "Công nợ còn phải thu",
       "notYetDue": "Chưa đến hạn"
     },
+      "operating": {
+        "title": "Lợi nhuận vận hành",
+        "subtitle": "Lợi nhuận dự án trừ chi phí giờ nội bộ trừ chi phí vận hành agency. Chi phí vận hành không phân bổ vào dự án.",
+        "projectProfit": "Lợi nhuận dự án",
+        "internalTimeCost": "Chi phí giờ nội bộ",
+        "operatingCosts": "Chi phí vận hành agency",
+        "operatingProfit": "Lợi nhuận vận hành",
+        "notRecorded": "Chưa ghi nhận",
+        "incompleteTitle": "Lợi nhuận vận hành chưa đầy đủ",
+        "reasons": {
+          "operating_costs_not_recorded": "Kỳ này chưa ghi chi phí vận hành nên chưa đo được lợi nhuận vận hành — không phải bằng 0. Ghi tại mục Chi phí vận hành.",
+          "operating_costs_partial_coverage": "Bản ghi vận hành mới phủ {covered}/{months} tháng trong kỳ; tháng thiếu không phải chi phí bằng 0.",
+          "internal_time_not_recorded": "Kỳ này chưa ghi giờ nội bộ; chi phí giờ nội bộ có thể đang thấp hơn thực tế.",
+          "missing_cost_snapshot": "Một phần giờ đã ghi chưa có snapshot đơn giá nên chi phí giờ đang thấp hơn thực tế."
+        },
+        "doubleCount": "Nguy cơ đếm trùng: {total} chi phí vận hành gồm chi phí nhân sự trong khi kỳ này cũng có giờ nội bộ. Kiểm tra lương không bị tính hai lần.",
+        "manualConversion": "Có chi phí vận hành ngoại tệ quy đổi tay.",
+        "byCategory": "Chi phí vận hành theo danh mục",
+        "viewRecords": "Xem bản ghi",
+        "exportCsv": "CSV vận hành"
+      },
     "projects": {
       "project": "Dự án",
       "sort": "Sắp xếp",
@@ -1654,7 +1676,11 @@
       "costNoInvoice": "Dự án có chi phí chưa có hoá đơn phát hành",
       "costNoInvoiceNote": "Đã tốn giờ/chi phí nhưng chưa phát hành hoá đơn nào.",
       "manualConversion": "Chi phí quy đổi thủ công",
-      "manualConversionNote": "Chi phí ngoại tệ quy đổi tay trong kỳ — kiểm tra nguồn tỷ giá khi đối soát."
+      "manualConversionNote": "Chi phí ngoại tệ quy đổi tay trong kỳ — kiểm tra nguồn tỷ giá khi đối soát.",
+      "operatingCosts": "Bản ghi chi phí vận hành",
+      "operatingCostsNote": "{count} bản ghi đang tính, phủ {covered}/{months} tháng; sổ trống là thiếu dữ liệu, không phải chi phí bằng 0.",
+      "operatingNotRecorded": "Kỳ này chưa ghi chi phí vận hành — chưa đo được lợi nhuận vận hành.",
+      "operatingDoubleCount": "Chi phí vận hành dạng lương trùng với giờ nội bộ trong kỳ — có thể đang đếm trùng."
     },
     "drill": {
       "invoices": "Hoá đơn nguồn",
@@ -1663,6 +1689,7 @@
       "payments": "Thanh toán nguồn",
       "timeEntries": "Giờ công nguồn",
       "expenses": "Chi phí nguồn",
+      "operatingCosts": "Chi phí vận hành nguồn",
       "close": "Đóng",
       "empty": "Không có bản ghi nguồn trong kỳ.",
       "number": "Số hoá đơn",
@@ -1912,6 +1939,127 @@
       }
     }
   },
+    "OperatingCosts": {
+      "title": "Chi phí vận hành",
+      "subtitle": "Chi phí cấp agency theo kỳ — mặt bằng, phần mềm, marketing, thiết bị và dịch vụ ngoài. Chỉ trừ ở lớp lợi nhuận vận hành, không phân bổ vào dự án.",
+      "ownerOnlyNote": "Tiền vận hành chỉ Owner được xem.",
+      "tabs": {
+        "records": "Bản ghi",
+        "templates": "Mẫu định kỳ"
+      },
+      "categories": {
+        "premises": "Mặt bằng",
+        "software": "Phần mềm",
+        "marketing": "Marketing",
+        "equipment": "Thiết bị",
+        "external_services": "Dịch vụ ngoài",
+        "other": "Khác"
+      },
+      "statuses": {
+        "active": "Đang tính",
+        "cancelled": "Đã huỷ",
+        "all": "Mọi trạng thái"
+      },
+      "frequencies": {
+        "monthly": "Hằng tháng",
+        "quarterly": "Hằng quý"
+      },
+      "filters": {
+        "from": "Từ ngày",
+        "to": "Đến ngày",
+        "category": "Danh mục",
+        "allCategories": "Mọi danh mục",
+        "status": "Trạng thái",
+        "apply": "Áp dụng",
+        "reset": "Tháng này"
+      },
+      "summary": {
+        "total": "Tổng đang tính trong kỳ",
+        "count": "{count} bản ghi đang tính",
+        "byCategory": "Theo danh mục"
+      },
+      "actions": {
+        "add": "Thêm chi phí",
+        "addTemplate": "Thêm mẫu định kỳ",
+        "edit": "Sửa",
+        "cancelRecord": "Huỷ bản ghi",
+        "reactivate": "Kích hoạt lại",
+        "generate": "Sinh các kỳ",
+        "deactivate": "Tắt mẫu",
+        "activate": "Bật mẫu",
+        "exportCsv": "Xuất CSV",
+        "save": "Lưu",
+        "close": "Đóng",
+        "confirmCancelTitle": "Huỷ bản ghi này?",
+        "confirmCancelBody": "Bản ghi vẫn nằm trong sổ ở trạng thái đã huỷ và rời khỏi mọi tổng. Các kỳ khác không bị ảnh hưởng, và kỳ này sẽ không bị sinh lại.",
+        "confirmCancel": "Huỷ bản ghi"
+      },
+      "table": {
+        "name": "Tên",
+        "category": "Danh mục",
+        "period": "Kỳ",
+        "spentOn": "Ngày chi",
+        "amount": "Số tiền quy đổi",
+        "status": "Trạng thái",
+        "template": "Từ mẫu"
+      },
+      "templateTable": {
+        "name": "Tên",
+        "frequency": "Định kỳ",
+        "startsOn": "Bắt đầu",
+        "endsOn": "Kết thúc",
+        "amount": "Số tiền mỗi kỳ",
+        "generated": "Đã sinh",
+        "state": "Trạng thái"
+      },
+      "templateState": {
+        "active": "Đang bật",
+        "inactive": "Đã tắt"
+      },
+      "generatedInfo": "Đã sinh {count} bản ghi · kỳ gần nhất {last}",
+      "generatedNone": "Chưa sinh bản ghi nào",
+      "empty": "Chưa có bản ghi vận hành trong kỳ này. Thêm chi phí một lần hoặc mẫu định kỳ — sổ trống là thiếu dữ liệu, không phải chi phí bằng 0.",
+      "emptyTemplates": "Chưa có mẫu định kỳ nào. Mẫu sẽ sinh bản ghi thật cho từng tháng/quý, sửa hoặc huỷ riêng từng kỳ được.",
+      "staffCostChip": "Gồm chi phí nhân sự",
+      "doubleCountWarning": "Số tiền này gồm chi phí nhân sự. Nếu cùng những người đó cũng ghi giờ nội bộ, lợi nhuận vận hành sẽ đếm trùng hai lần — kiểm tra trước khi lưu.",
+      "form": {
+        "createTitle": "Thêm chi phí vận hành",
+        "editTitle": "Sửa chi phí vận hành",
+        "createTemplateTitle": "Thêm mẫu định kỳ",
+        "editTemplateTitle": "Sửa mẫu định kỳ",
+        "templateNote": "Sửa mẫu chỉ ảnh hưởng các kỳ sinh sau này; bản ghi đã sinh giữ nguyên giá trị.",
+        "recordNote": "Sửa chỉ đổi kỳ này — mẫu và các kỳ khác giữ nguyên.",
+        "name": "Tên",
+        "category": "Danh mục",
+        "amount": "Số tiền",
+        "currency": "Tiền tệ",
+        "convertedAmount": "Số tiền quy đổi ({currency})",
+        "convertedHint": "Để trống nếu số tiền đã là {currency}.",
+        "periodStart": "Kỳ từ",
+        "periodEnd": "Kỳ đến",
+        "spentOn": "Ngày chi",
+        "frequency": "Định kỳ",
+        "startsOn": "Kỳ đầu tiên bắt đầu",
+        "endsOn": "Kết thúc (tuỳ chọn)",
+        "generateUntil": "Sinh bản ghi tới ngày",
+        "generateUntilHint": "Bản ghi được sinh ngay tới ngày này; các kỳ sau sinh thủ công khi cần.",
+        "includesStaffCost": "Gồm chi phí nhân sự / lương",
+        "notes": "Ghi chú",
+        "generateTitle": "Sinh các kỳ",
+        "generateBody": "Sinh bản ghi thật cho “{name}” tới ngày bên dưới. Kỳ đã có — kể cả kỳ đã huỷ — sẽ bị bỏ qua, không ghi đè.",
+        "generateUntilLabel": "Sinh tới ngày",
+        "generatedResult": "Đã tạo {created} bản ghi, bỏ qua {skipped} kỳ đã có."
+      },
+      "errors": {
+        "loadFailed": "Không tải được chi phí vận hành. Vui lòng thử lại.",
+        "saveFailed": "Không lưu được. Kiểm tra lại các trường rồi thử lại.",
+        "nameRequired": "Nhập tên chi phí.",
+        "amountInvalid": "Nhập số tiền từ 0 trở lên.",
+        "currencyInvalid": "Nhập mã tiền tệ 3 chữ cái.",
+        "periodInvalid": "Ngày kết thúc kỳ phải từ ngày bắt đầu kỳ trở đi.",
+        "templateInactive": "Mẫu này đang tắt. Bật mẫu trước khi sinh các kỳ."
+      }
+    },
   "Settings": {
     "title": "Cài đặt workspace",
     "subtitle": "Quản lý thông tin workspace.",
@@ -3655,6 +3803,28 @@
           }
         ]
       },
+        "biOperatingProfit": {
+          "title": "Đọc lợi nhuận vận hành",
+          "summary": "Cách lợi nhuận dự án thành lợi nhuận vận hành sau khi trừ giờ nội bộ và chi phí vận hành agency.",
+          "steps": [
+            {
+              "title": "Ba lớp lợi nhuận",
+              "body": "Công thức: Lợi nhuận vận hành = Lợi nhuận dự án − Chi phí giờ nội bộ − Chi phí vận hành agency. Ví dụ: 5.600 − 800 − 1.200 = 3.600. Chi phí vận hành (mặt bằng, phần mềm, marketing, thiết bị, dịch vụ ngoài) không phân bổ vào dự án."
+            },
+            {
+              "title": "Mẫu định kỳ, bản ghi thật",
+              "body": "Mẫu tháng/quý sinh bản ghi thật cho từng kỳ tại mục Chi phí vận hành. Sửa hoặc huỷ một kỳ không đụng các kỳ khác; sửa mẫu chỉ ảnh hưởng kỳ sinh sau này, và kỳ đã huỷ không bị sinh lại."
+            },
+            {
+              "title": "Thiếu dữ liệu không bằng 0",
+              "body": "Kỳ chưa có bản ghi vận hành thì lợi nhuận vận hành hiện “chưa ghi nhận” thay vì một con số. Phủ tháng chưa đủ, thiếu giờ nội bộ và thiếu snapshot đơn giá đều gắn cờ chưa đầy đủ ngay cạnh số."
+            },
+            {
+              "title": "Coi chừng đếm trùng",
+              "body": "Đánh dấu “gồm chi phí nhân sự” cho bản ghi dạng lương. Khi kỳ đó cũng có giờ nội bộ, Phân tích kinh doanh sẽ cảnh báo lương có thể bị tính hai lần. Tiền vận hành chỉ Owner xem được ở màn hình, drill-down và CSV."
+            }
+          ]
+        },
       "biCashFlow": {
         "title": "Đọc dòng tiền phát hành và đã thu",
         "summary": "Hoá đơn phát hành khác tiền đã về thế nào, tỷ lệ thu đọc ra sao.",

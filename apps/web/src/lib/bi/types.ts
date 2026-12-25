@@ -43,6 +43,9 @@ export type ClientProfitRow = Omit<ProfitFigures, "has_manual_conversion"> & {
   revenue_share_percent: number | null;
 };
 
+export type { OperatingSummary } from "@/lib/operating-costs/types";
+import type { OperatingSummary } from "@/lib/operating-costs/types";
+
 export type ProjectProfitability = {
   currency: string | null;
   from: string;
@@ -58,6 +61,9 @@ export type ProjectProfitability = {
     collected: number | null;
   };
   draft_backlog: DraftBacklog;
+  /** Lat 3 operating-profit layer over the same period totals. */
+  operating: OperatingSummary;
+  previous_operating: OperatingSummary;
 };
 
 export type ClientProfitability = {
@@ -122,6 +128,14 @@ export type DataQuality = {
   active_projects_missing_estimate: number;
   projects_with_cost_no_invoice: number;
   manual_conversion_expenses: number;
+  /** Lat 3 operating-ledger completeness for the period. */
+  operating_costs_recorded: boolean;
+  operating_costs_count: number;
+  operating_costs_total: string | null;
+  operating_coverage_months: number;
+  operating_period_months: number;
+  operating_partial_coverage: boolean;
+  operating_double_count_risk: boolean;
   draft_backlog: DraftBacklog;
 };
 

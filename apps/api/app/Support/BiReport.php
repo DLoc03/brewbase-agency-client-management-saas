@@ -403,6 +403,12 @@ class BiReport
             ->whereBetween('spent_on', [$from->copy()->startOfDay(), $to->copy()->endOfDay()])
             ->where('currency', '!=', self::currency())->count();
 
+        // Lat 3 (BI-103): operating-ledger completeness for the
+        // same period — an empty ledger is missing data, and
+        // salary-like records over internal time risk double
+        // counting. Totals reconcile with OperatingCosts::summary.
+        $operating = OperatingCosts::summary($from, $to, 0.0);
+
         return [
             'snapshot_coverage_percent' => $totalMinutes > 0
                 ? round(($totalMinutes - $missingMinutes) / $totalMinutes * 100, 2) : null,
@@ -419,6 +425,13 @@ class BiReport
             'active_projects_missing_estimate' => $missingEstimate->count(),
             'projects_with_cost_no_invoice' => $costNoInvoice->count(),
             'manual_conversion_expenses' => $manual,
+            'operating_costs_recorded' => $operating['operating_costs_recorded'],
+            'operating_costs_count' => $operating['operating_costs_count'],
+            'operating_costs_total' => $operating['operating_costs_total'],
+            'operating_coverage_months' => $operating['coverage']['months_covered'],
+            'operating_period_months' => $operating['coverage']['months_in_period'],
+            'operating_partial_coverage' => $operating['coverage']['partial'],
+            'operating_double_count_risk' => $operating['double_count_risk'],
             'draft_backlog' => self::draftBacklog(),
         ];
     }

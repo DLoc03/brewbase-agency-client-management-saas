@@ -39,8 +39,10 @@ margin is `null` when revenue is zero.
   cancelled invoice, which will never be collected.
 - **Project profit** = revenue + pass-through markup − time cost −
   internal expenses. **Margin %** = profit / revenue × 100.
-  This is project/client profit, NOT whole-company profit (agency
-  operating costs are not in the system yet) — UI must say so.
+  This is project/client profit, NOT whole-company profit — the
+  operating-profit layer (section 8, Lat 3) subtracts internal-time
+  cost and agency operating costs, and the UI keeps the layers
+  labelled apart.
 - **Client profit** = sum of its projects (a project belongs to one
   client, no double counting), plus revenue share of agency total.
 - **Issued** = Σ invoice totals (`sent` + `paid`) by `issue_date`;
@@ -148,8 +150,8 @@ Hours are exact minutes from `time_entries` started in the period
   entries linked to that client (effort attribution, not project
   cost). Example: Accountant 20h × 18 = 360 internal operating
   cost, project profit unchanged. Agency operating costs (rent,
-  software…) arrive in Lat 3; until then no figure here is full
-  operating profit.
+  software…) landed in Lat 3 (section 8); the operating-profit
+  layer there is the full figure, this section stays hours-only.
 - **Period capacity** = `weekly_capacity_minutes` × period days
   / 7, pro-rated by day — an estimate of the nominal time budget,
   not minus leave/holidays (no leave calendar exists); current
@@ -316,3 +318,76 @@ plan is a clean range scan. Default three-month cohort + figures
 over 3,793 rows measured ~0.28s; a full-year 30,000-row cohort
 ~1.9s, dominated by model hydration — revisit pre-aggregation
 only with further evidence.
+
+## 8. Lat 3 Agency Operating Costs & Operating Profit (BI-103, DEC-045)
+
+Settled defaults: operating costs are **never allocated to
+projects** (no official allocation; any future revenue/hours split
+would be estimate-only and labelled as such) and operating money
+is **Owner-only** this round.
+
+- **Ledger** (`operating_costs`): one real record per period —
+  category `premises` / `software` / `marketing` / `equipment` /
+  `external_services` / `other`, name, original amount + currency
+  beside the hand-entered `converted_amount` (base currency),
+  `period_start`/`period_end`, `spent_on` (the period axis for BI;
+  defaults to `period_start`), status `active`/`cancelled`,
+  `includes_staff_cost` flag, notes, recorder membership.
+  Cancelled records stay in the ledger, leave every total, and
+  can be reactivated; the API never hard-deletes.
+- **Recurring templates** (`operating_cost_templates`): monthly
+  or quarterly from a `starts_on` anchor (no-overflow month
+  addition, so Jan 31 → Feb 28 → Mar 31), optional `ends_on`,
+  active flag. A template is never summed itself; it **generates
+  real per-period records** (on create through `generate_until`,
+  default today; afterwards explicitly via
+  `POST /operating-cost-templates/{id}/generate {until}`, capped
+  at 120 occurrences per call). Generation is idempotent on
+  `(template_id, period_start)`: existing records — edited,
+  cancelled or soft-deleted — are skipped, never overwritten or
+  resurrected. Editing a record changes that period only; editing
+  a template shapes future occurrences only. Inactive templates
+  refuse generation (`422 OPERATING_COST_TEMPLATE_INACTIVE`).
+- **Operating profit** = project profit (BI-1 period total) −
+  internal-time cost (Lat 2) − active operating costs spent in
+  the period. Worked example (plan section 4): 5,600 − 800 −
+  1,200 = **3,600**; collected cash stays its own metric.
+- **Missing data is never zero**: a period with no active
+  operating record returns `operating_costs_total: null` and
+  `operating_profit: null` with `complete: false`. Partial month
+  coverage (records cover fewer calendar months than the period),
+  no internal time, and missing cost snapshots (project or
+  internal) also flag `complete: false` with named
+  `incomplete_reasons`, beside the computed number.
+- **Double-count warning**: `double_count_risk` when an active
+  record flagged `includes_staff_cost` overlaps internal time in
+  the same period — salary must not be counted both as internal
+  hours and as an operating record.
+- **Permissions**: `operating_costs.view` / `operating_costs.manage`
+  are held by no non-Owner role, so ledger, templates, BI summary,
+  drill-down and CSV answer 403 for Admin/Accountant/PM/Sales/
+  Team Member; the sidebar entry hides without the permission and
+  a direct link answers the 403 page. The profitability payload
+  (already Owner-only) embeds the same `operating` summary.
+
+Endpoints (staff `/api/v1`, `{data}` envelope):
+
+- `GET /operating-costs?from&to&category&status=active|cancelled|all`
+  — rows, active total, by-category totals. `POST /operating-costs`,
+  `PATCH /operating-costs/{id}`,
+  `POST /operating-costs/{id}/cancel` / `/reactivate`,
+  `GET /operating-costs/export` (CSV, `locale=vi|en`).
+- `GET /operating-cost-templates`, `POST /operating-cost-templates`
+  (optional `generate_until`), `PATCH /operating-cost-templates/{id}`,
+  `POST /operating-cost-templates/{id}/generate`.
+- `GET /bi/operating-profit?from&to` — layers, by-category,
+  coverage, completeness, previous period + delta (null when
+  either side is unrecorded); `GET /bi/operating-profit/export`;
+  drill-down `GET /bi/drill-down/operating-costs?from&to&category`
+  whose total matches the layer. `GET /bi/data-quality` adds
+  operating recorded/count/total, month coverage and the
+  double-count flag for the same period.
+
+Migration `2026_12_25_100001` creates both tables (MySQL-safe,
+resumable guards, short index names) — acceptance machines run
+`php artisan migrate`.

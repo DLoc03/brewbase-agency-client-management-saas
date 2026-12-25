@@ -40,7 +40,8 @@ difference next to the figure.
 | Client profit | Project profit summed over the client's projects. Internal time linked to a client is not project cost until an allocation rule is decided. | Above | Period or lifetime |
 | Internal time ("Giờ nội bộ") | Time with no project: sales, client care, accounting, administration, training, internal meetings, support, other, plus agency-defined activities. Never billable, never project cost, even when linked to a client/lead for effort attribution. | `time_entries` entry_type `internal` | By entry date |
 | Internal operating cost ("Chi phí vận hành giờ nội bộ") | Internal minutes/60 × cost snapshot, Owner-only. Missing snapshots are reported as minutes with the cost flagged incomplete, never zero. Example: Accountant 20h × 18 = 360, project profit unchanged. | `time_entries` snapshots | By entry date |
-| Operating profit ("Lợi nhuận vận hành") | Project profit minus internal time cost and agency operating costs. Internal time cost exists since Lat 2; agency operating costs arrive in Lat 3, so full operating profit is not yet measurable and project profit is never presented as company profit before then. | Above + Lat 3 | Period |
+| Agency operating costs ("Chi phí vận hành agency") | Active operating-ledger records (premises, software, marketing, equipment, external services, other) by `spent_on`; recurring monthly/quarterly templates generate real per-period records that are edited/cancelled individually and never rewritten retroactively. Never allocated to projects. No record in the period is missing data (null), never zero; partial month coverage is flagged. Salary-like records carry `includes_staff_cost` and warn when internal time overlaps (double-count risk). Owner-only. | `operating_costs`, `operating_cost_templates` | By `spent_on` |
+| Operating profit ("Lợi nhuận vận hành") | Project profit minus internal-time cost minus agency operating costs. Example: 5,600 − 800 − 1,200 = 3,600. Null while no operating record exists for the period; flagged incomplete for partial coverage, missing internal time or missing snapshots. Project profit alone is never presented as company profit. Owner-only. | Above | Period |
 | Unbilled work ("Chưa xuất hoá đơn") | Billable time and pass-through expenses not linked to any invoice line (`invoice_item_id` null), valued at billable snapshot / converted amount plus markup. Missing billable snapshots are reported as minutes apart. Deleting a draft or cancelling a sent invoice releases its records back to unbilled; a cancelled invoice never keeps records billed. | `time_entries`, `project_expenses` | At read time |
 | Capacity utilisation | Logged minutes over period capacity; capacity is pro-rated by day and not yet minus leave until the leave slice lands, and says so. | Membership weekly capacity | Period |
 | Billable rate | Billable minutes over logged minutes, internal time included in the denominator. Distinct from capacity utilisation. | `time_entries.billable` | Period |
@@ -72,6 +73,11 @@ and profitability screens warn with the amounts. No link is ever
 inferred from a hand-written line.
 
 ## Change log
+
+- 2026-12-25 (DEC-045, Lat 3 / BI-103): agency operating-cost
+  ledger + recurring templates and the operating-profit layer
+  defined; missing operating data is null/incomplete, never zero;
+  salary double-count warning added.
 
 - 2026-12-24 (DEC-045, Lat 2 / BI-102): internal time and internal
   operating cost defined; hour figures split project billable /

@@ -8,20 +8,27 @@ use App\Models\Membership;
 use App\Models\Role;
 use App\Models\Task;
 use App\Models\TimeEntry;
+use App\Support\CapacityCalendar;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
- * Weekly capacity (BE-029, DEC-041 RC-2): per staff member, the
- * week's capacity vs minutes already logged vs remaining estimate
- * on open assigned tasks, computed at read time like workload-lite
- * (which stays untouched). The week runs Monday–Sunday in the
- * agency timezone; `?week=YYYY-MM-DD` picks any day inside the
- * wanted week. Scope matches workload: Owner/Admin/PM see the
- * whole team, everyone else only their own row. No rate or money
- * field is present here.
+ * Weekly capacity (BE-029, DEC-041 RC-2; Lat 4 BI-104 real
+ * capacity): per staff member, the week's scheduled minutes from
+ * the work schedule (member override, else agency default) minus
+ * holidays and confirmed leave plus confirmed make-up work,
+ * against minutes already logged plus remaining estimate on open
+ * assigned tasks. Example: 40h scheduled, 8h confirmed leave,
+ * 30h committed = 30/32 = 93.8%. Missing schedule reads as null
+ * capacity with capacity_complete=false and status "unknown" —
+ * never as zero. The week runs Monday–Sunday in the agency
+ * timezone; `?week=YYYY-MM-DD` picks any day inside the wanted
+ * week. Scope matches workload: Owner/Admin/PM see the whole
+ * team, everyone else only their own row. No rate or money field
+ * is present here.
  */
 class CapacityController extends Controller
 {
@@ -47,7 +54,8 @@ class CapacityController extends Controller
             ->when(! $request->user()->hasAnyRole([Role::OWNER, Role::ADMIN, Role::PROJECT_MANAGER]),
                 fn ($q) => $q->whereKey($request->user()->currentMembership()->id))
             ->get()
-            ->sortBy(fn (Membership $m) => $m->user->name);
+            ->sortBy(fn (Membership $m) => $m->user->name)
+            ->values();
 
         // Logged minutes inside the agency-local week, compared in
         // UTC because started_at is stored in UTC.
@@ -59,28 +67,41 @@ class CapacityController extends Controller
             ->selectRaw('membership_id, SUM(duration_minutes) as minutes')
             ->pluck('minutes', 'membership_id');
 
-        $rows = $memberships->map(function (Membership $membership) use ($logged) {
-            $capacity = (int) $membership->weekly_capacity_minutes;
+        $figures = CapacityCalendar::figuresForMany(
+            $memberships,
+            Carbon::parse($weekStart->toDateString(), $timezone),
+            Carbon::parse($weekEnd->subDay()->toDateString(), $timezone),
+        );
+
+        $rows = $memberships->map(function (Membership $membership) use ($logged, $figures) {
+            $figure = $figures[$membership->id];
+            $capacity = $figure['capacity_minutes'];
             $loggedMinutes = (int) ($logged[$membership->id] ?? 0);
             $remaining = $this->remainingEstimateMinutes($membership->user_id);
             $committed = $loggedMinutes + $remaining;
-            $ratio = $capacity > 0 ? $committed / $capacity : ($committed > 0 ? 2.0 : 0.0);
+            $ratio = $capacity === null ? null
+                : ($capacity > 0 ? $committed / $capacity
+                    : ($committed > 0 ? 2.0 : 0.0));
 
-            return [
+            return array_merge([
                 'membership_id' => $membership->id,
                 'user_id' => $membership->user_id,
                 'name' => $membership->user->name,
                 'email' => $membership->user->email,
                 'roles' => $membership->roleKeys(),
+                // Real capacity of this week; null when the
+                // schedule is missing (incomplete, not zero).
                 'weekly_capacity_minutes' => $capacity,
                 'logged_minutes' => $loggedMinutes,
                 'remaining_estimate_minutes' => $remaining,
                 'committed_minutes' => $committed,
-                'utilization_percent' => $capacity > 0
-                    ? (int) round($committed * 100 / $capacity)
+                'utilization_percent' => $capacity !== null && $capacity > 0
+                    ? CapacityCalendar::percent($committed, $capacity)
                     : null,
-                'status' => $ratio > 1.0 ? 'overloaded' : ($ratio >= 0.8 ? 'busy' : 'available'),
-            ];
+                'status' => $ratio === null ? 'unknown'
+                    : ($ratio > 1.0 ? 'overloaded'
+                        : ($ratio >= 0.8 ? 'busy' : 'available')),
+            ], $figure);
         })->values();
 
         return response()->json([

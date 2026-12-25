@@ -156,6 +156,8 @@ export async function getWeeklyCapacity(week?: string): Promise<CapacityResponse
 export function effectiveCapacityStatus(
   row: Pick<CapacityRow, "committed_minutes" | "weekly_capacity_minutes" | "status">
 ): CapacityStatus {
+  // Lat 4: missing schedule reads unknown, never overloaded/zero.
+  if (row.weekly_capacity_minutes === null) return "unknown";
   if (row.committed_minutes > row.weekly_capacity_minutes) return "overloaded";
   return row.status;
 }

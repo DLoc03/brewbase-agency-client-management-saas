@@ -5,22 +5,26 @@ import { Link, usePathname } from "@/i18n/routing";
 import { useAuth } from "@/lib/auth";
 
 /**
- * Time section tabs (FE-048): entries · weekly capacity · member
- * rates · backfill (FE-051). The rates and backfill tabs only render
- * when the session carries time.rates.view / time.backfill — this
- * round that is the Owner alone (DEC-041); the API still answers
- * 403 for anyone else who opens the URL.
+ * Time section tabs (FE-048): entries · weekly capacity ·
+ * schedule & leave (Lat 4) · member rates · backfill (FE-051).
+ * Tabs render only with their permission (capacity needs
+ * workload.view, rates/backfill are Owner-only this round);
+ * the API still answers 403 on a direct link without it.
  */
 export default function TimeLayout({ children }: { children: React.ReactNode }) {
   const t = useTranslations("Time");
   const pathname = usePathname();
   const { session } = useAuth();
+  const canSeeCapacity = !!session?.user.permissions.includes("workload.view");
   const canSeeRates = !!session?.user.permissions.includes("time.rates.view");
   const canBackfill = !!session?.user.permissions.includes("time.backfill");
 
   const tabs = [
     { href: "/time", label: t("tabs.entries"), exact: true },
-    { href: "/time/capacity", label: t("tabs.capacity"), exact: false },
+    ...(canSeeCapacity
+      ? [{ href: "/time/capacity", label: t("tabs.capacity"), exact: false }]
+      : []),
+    { href: "/time/leave", label: t("tabs.leave"), exact: false },
     ...(canSeeRates
       ? [{ href: "/time/rates", label: t("tabs.rates"), exact: false }]
       : []),

@@ -10,6 +10,8 @@ export const HELP_TOPICS = [
   "fileComments",
   "backfillRates",
   "capacity",
+  // Lat 4 (BI-104): schedules, holidays, leave confirmation.
+  "leaveSchedule",
   "collaborators",
   "acceptanceRecord",
   // FE-063 (PO 2026-12-16): statistics-card explanations + main

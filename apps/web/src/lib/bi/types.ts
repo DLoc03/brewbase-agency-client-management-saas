@@ -210,12 +210,21 @@ export type InternalCostFigures = {
 export type CommittedWeek = {
   week_start: string;
   week_end: string;
-  weekly_capacity_minutes: number;
+  /** Lat 4 real capacity of the week; null = missing schedule. */
+  weekly_capacity_minutes: number | null;
   logged_minutes: number;
   remaining_estimate_minutes: number;
   committed_minutes: number;
   utilization_percent: number | null;
-  status: "available" | "busy" | "overloaded";
+  status: "available" | "busy" | "overloaded" | "unknown";
+  schedule_source: "member" | "agency" | "missing";
+  scheduled_minutes: number | null;
+  holiday_minutes: number | null;
+  leave_minutes: number | null;
+  makeup_minutes: number | null;
+  capacity_complete: boolean;
+  has_pending_leave: boolean;
+  pending_leave_minutes: number | null;
 };
 
 export type ProductivityPersonRow = HourFigures & InternalCostFigures & {
@@ -225,8 +234,18 @@ export type ProductivityPersonRow = HourFigures & InternalCostFigures & {
   email: string;
   has_avatar: boolean;
   roles: string[];
-  weekly_capacity_minutes: number;
+  weekly_capacity_minutes: number | null;
   period_capacity_minutes: number | null;
+  scheduled_minutes: number | null;
+  holiday_minutes: number | null;
+  leave_minutes: number | null;
+  makeup_minutes: number | null;
+  schedule_source: "member" | "agency" | "missing";
+  capacity_complete: boolean;
+  incomplete_reasons: string[];
+  pending_leave_minutes: number | null;
+  pending_leave_records: number;
+  has_pending_leave: boolean;
   capacity_utilization_percent: number | null;
   committed_week: CommittedWeek;
   unbilled_minutes: number;
@@ -240,6 +259,13 @@ export type ProductivityPersonRow = HourFigures & InternalCostFigures & {
 
 export type ProductivityTotals = HourFigures & InternalCostFigures & {
   period_capacity_minutes: number | null;
+  scheduled_minutes: number | null;
+  holiday_minutes: number | null;
+  leave_minutes: number | null;
+  makeup_minutes: number | null;
+  capacity_complete: boolean;
+  incomplete_capacity_members: number;
+  pending_leave_records: number;
   capacity_utilization_percent: number | null;
   unbilled_minutes: number;
   unbilled_estimated_value?: string;
@@ -266,6 +292,11 @@ export type ProductivityPeople = {
     internal_minutes: number;
     internal_missing_snapshot_minutes: number;
     internal_missing_snapshot_entries: number;
+    missing_schedule_members: number;
+    pending_leave_records: number;
+    pending_leave_minutes: number | null;
+    confirmed_leave_minutes: number | null;
+    holiday_minutes: number | null;
   };
 };
 
@@ -274,6 +305,12 @@ export type ProductivityTeamRow = HourFigures & InternalCostFigures & {
   team_name: string;
   member_count: number;
   period_capacity_minutes: number | null;
+  scheduled_minutes: number | null;
+  holiday_minutes: number | null;
+  leave_minutes: number | null;
+  makeup_minutes: number | null;
+  capacity_complete: boolean;
+  incomplete_capacity_members: number;
   capacity_utilization_percent: number | null;
   unbilled_minutes: number;
   unbilled_estimated_value?: string;
@@ -293,7 +330,28 @@ export type ProductivityTrendBucket = HourFigures & {
   period_end: string;
   label: string;
   capacity_minutes: number | null;
+  scheduled_minutes: number | null;
+  holiday_minutes: number | null;
+  leave_minutes: number | null;
+  makeup_minutes: number | null;
+  capacity_complete: boolean;
   capacity_utilization_percent: number | null;
+};
+
+/** Lat 4 drill-down: holiday/leave/make-up behind real capacity. */
+export type ProductivityDrillCapacityRow = {
+  kind: "holiday" | "leave";
+  id: number;
+  type: string;
+  name: string | null;
+  starts_on: string;
+  ends_on: string;
+  minutes_per_day: number | null;
+  status: string;
+  effective_minutes: number;
+  membership_id: number;
+  user_id: number;
+  member_name: string;
 };
 
 export type ProductivityTrend = {

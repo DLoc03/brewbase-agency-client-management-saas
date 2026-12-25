@@ -31,7 +31,9 @@ export function MemberRateDialog({
     member.billable_rate === null ? "" : String(member.billable_rate)
   );
   const [capacityHours, setCapacityHours] = useState(
-    String(member.weekly_capacity_minutes / 60)
+    member.weekly_capacity_minutes === null
+      ? ""
+      : String(member.weekly_capacity_minutes / 60)
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -57,8 +59,8 @@ export function MemberRateDialog({
     if (cost === undefined) errors.costRate = t("rates.errors.rateInvalid");
     const billable = parseRate(billableRate);
     if (billable === undefined) errors.billableRate = t("rates.errors.rateInvalid");
-    const hours = Number(capacityHours);
-    if (!Number.isFinite(hours) || hours < 0 || hours > 168) {
+    const hours = capacityHours.trim() === "" ? null : Number(capacityHours);
+    if (hours !== null && (!Number.isFinite(hours) || hours < 0 || hours > 168)) {
       errors.capacity = t("rates.errors.capacityInvalid");
     }
     setFieldErrors(errors);
@@ -70,7 +72,9 @@ export function MemberRateDialog({
       const updated = await updateMemberRate(member.membership_id, {
         cost_rate: cost,
         billable_rate: billable,
-        weekly_capacity_minutes: Math.round(hours * 60),
+        ...(hours === null
+          ? {}
+          : { weekly_capacity_minutes: Math.round(hours * 60) }),
       });
       onSaved(updated);
       onClose();

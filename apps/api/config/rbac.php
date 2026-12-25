@@ -90,6 +90,12 @@ return [
         // drill-down and CSV all answer 403 for other roles.
         'operating_costs.view',
         'operating_costs.manage',
+        // Lat 4 leave & capacity (BI-104): every staff member
+        // records their own leave under time.view; confirming
+        // leave, editing other members' records, holidays and
+        // work schedules need leave.manage (Owner/Admin). PM sees
+        // capacity and leave without money via workload.view.
+        'leave.manage',
         // Finance & Billing module (docs/FINANCE_CONTRACT.md, DEC-019).
         'invoices.view',
         'invoices.create',
@@ -153,6 +159,7 @@ return [
             'workload.view',
             'time.view',
             'time.activities.manage',
+            'leave.manage',
             'expenses.view',
             'expenses.manage',
             'projects.finance.view',

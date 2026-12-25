@@ -19,7 +19,9 @@ use Illuminate\Support\Collection;
  *
  * PO rulings 2026-12-16 (all six per proposed defaults): default
  * period three calendar months + previous-period comparison;
- * period capacity pro-rated by day (estimate, no leave calendar);
+ * period capacity from the real work schedule minus holidays and
+ * confirmed leave plus make-up work (Lat 4, BI-104 — before that
+ * it was pro-rated by day with no leave calendar);
  * unbilled money Owner-only (Admin/PM see minutes); Team Member
  * sees only their own row; team rows double-count multi-team
  * people and must never be summed into the agency total; unbilled
@@ -181,20 +183,29 @@ class BiProductivity
             ->where('started_at', '<', $weekEnd->copy()->utc())
             ->sum('duration_minutes');
         $remaining = self::remainingEstimateMinutes($membership->user_id);
-        $capacity = (int) $membership->weekly_capacity_minutes;
+        // Lat 4: real capacity of this week (schedule - holiday -
+        // confirmed leave + make-up); null when no schedule.
+        $figure = CapacityCalendar::figures(
+            $membership, $weekStart, $weekEnd->copy()->subDay()
+        );
+        $capacity = $figure['capacity_minutes'];
         $committed = $logged + $remaining;
-        $ratio = $capacity > 0 ? $committed / $capacity : ($committed > 0 ? 2.0 : 0.0);
+        $ratio = $capacity === null ? null
+            : ($capacity > 0 ? $committed / $capacity
+                : ($committed > 0 ? 2.0 : 0.0));
 
-        return [
+        return array_merge([
             'week_start' => $weekStart->toDateString(),
             'week_end' => $weekEnd->copy()->subDay()->toDateString(),
             'weekly_capacity_minutes' => $capacity,
             'logged_minutes' => $logged,
             'remaining_estimate_minutes' => $remaining,
             'committed_minutes' => $committed,
-            'utilization_percent' => $capacity > 0 ? round($committed / $capacity * 100, 2) : null,
-            'status' => $ratio > 1.0 ? 'overloaded' : ($ratio >= 0.8 ? 'busy' : 'available'),
-        ];
+            'utilization_percent' => $capacity !== null && $capacity > 0
+                ? CapacityCalendar::percent($committed, $capacity) : null,
+            'status' => $ratio === null ? 'unknown'
+                : ($ratio > 1.0 ? 'overloaded' : ($ratio >= 0.8 ? 'busy' : 'available')),
+        ], $figure);
     }
 
     public static function remainingEstimateMinutes(int $userId): int
@@ -227,13 +238,17 @@ class BiProductivity
         $unbilled = self::unbilledEntries($memberships, $filters);
         $money = self::seesMoney($user);
         $filtered = ! empty($filters['project_id']) || ! empty($filters['client_id']);
-        $today = Carbon::now(BiReport::timezone())->startOfDay();
+        // Lat 4: real period capacity per member (schedule -
+        // holiday - confirmed leave + make-up), loaded once.
+        $figures = CapacityCalendar::figuresForMany(
+            $memberships, $period['from'], $period['to']
+        );
 
-        $rows = $memberships->map(function (Membership $m) use ($entries, $unbilled, $period, $money, $filtered) {
+        $rows = $memberships->map(function (Membership $m) use ($entries, $unbilled, $money, $filtered, $figures) {
             $mine = $entries->where('membership_id', $m->id);
             $hours = self::hourFigures($mine);
-            $capacity = $filtered ? null
-                : (int) round($m->weekly_capacity_minutes * $period['days'] / 7);
+            $figure = $figures[$m->id];
+            $capacity = $filtered ? null : $figure['capacity_minutes'];
             $myUnbilled = $unbilled->where('membership_id', $m->id);
             $open = self::openAssignedTasks($m->user_id);
 
@@ -244,8 +259,22 @@ class BiProductivity
                 'email' => $m->user->email,
                 'has_avatar' => $m->user->avatar_path !== null,
                 'roles' => $m->roleKeys(),
-                'weekly_capacity_minutes' => (int) $m->weekly_capacity_minutes,
+                'weekly_capacity_minutes' => $figure['weekly_scheduled_minutes'],
                 'period_capacity_minutes' => $capacity,
+                // Capacity breakdown of the period; nulled with the
+                // capacity itself under project/client filters.
+                'scheduled_minutes' => $filtered ? null : $figure['scheduled_minutes'],
+                'holiday_minutes' => $filtered ? null : $figure['holiday_minutes'],
+                'leave_minutes' => $filtered ? null : $figure['leave_minutes'],
+                'annual_leave_minutes' => $filtered ? null : $figure['annual_leave_minutes'],
+                'unpaid_leave_minutes' => $filtered ? null : $figure['unpaid_leave_minutes'],
+                'makeup_minutes' => $filtered ? null : $figure['makeup_minutes'],
+                'schedule_source' => $figure['schedule_source'],
+                'capacity_complete' => $figure['capacity_complete'],
+                'incomplete_reasons' => $figure['incomplete_reasons'],
+                'pending_leave_minutes' => $figure['pending_leave_minutes'],
+                'pending_leave_records' => $figure['pending_leave_records'],
+                'has_pending_leave' => $figure['has_pending_leave'],
                 'capacity_utilization_percent' => $capacity !== null && $capacity > 0
                     ? round($hours['logged_minutes'] / $capacity * 100, 2) : null,
                 'committed_week' => self::committedWeek($m->user, $m),
@@ -277,6 +306,13 @@ class BiProductivity
         $internal = (int) collect($rows)->sum('internal_minutes');
         $capacity = collect($rows)->sum(fn ($r) => $r['period_capacity_minutes'] ?? 0);
         $hasCapacity = collect($rows)->contains(fn ($r) => $r['period_capacity_minutes'] !== null);
+        // Lat 4: a member without a schedule makes the agency
+        // total unknown, not a partial sum read as the whole.
+        $incomplete = collect($rows)->filter(
+            fn ($r) => in_array('missing_schedule', $r['incomplete_reasons'] ?? [], true)
+        )->count();
+        $sumOrNull = fn (string $key) => $incomplete > 0 || ! $hasCapacity
+            ? null : (int) collect($rows)->sum($key);
 
         $totals = [
             'logged_minutes' => $logged,
@@ -286,8 +322,16 @@ class BiProductivity
             'project_non_billable_minutes' => $projectNonBillable,
             'internal_minutes' => $internal,
             'billable_ratio_percent' => $logged > 0 ? round($billable / $logged * 100, 2) : null,
-            'period_capacity_minutes' => $hasCapacity ? (int) $capacity : null,
-            'capacity_utilization_percent' => $hasCapacity && $capacity > 0
+            'period_capacity_minutes' => $incomplete > 0 || ! $hasCapacity
+                ? null : (int) $capacity,
+            'scheduled_minutes' => $sumOrNull('scheduled_minutes'),
+            'holiday_minutes' => $sumOrNull('holiday_minutes'),
+            'leave_minutes' => $sumOrNull('leave_minutes'),
+            'makeup_minutes' => $sumOrNull('makeup_minutes'),
+            'capacity_complete' => $incomplete === 0,
+            'incomplete_capacity_members' => $incomplete,
+            'pending_leave_records' => (int) collect($rows)->sum('pending_leave_records'),
+            'capacity_utilization_percent' => $incomplete === 0 && $hasCapacity && $capacity > 0
                 ? round($logged / $capacity * 100, 2) : null,
             'unbilled_minutes' => (int) collect($rows)->sum('unbilled_minutes'),
         ];
@@ -412,6 +456,9 @@ class BiProductivity
         $unbilled = self::unbilledEntries($memberships, $filters);
         $money = self::seesMoney($user);
         $byUser = $memberships->keyBy('user_id');
+        $figures = CapacityCalendar::figuresForMany(
+            $memberships, $period['from'], $period['to']
+        );
 
         $teams = Team::query()->with('members:id')
             ->when(! empty($filters['team_id']), fn ($q) => $q->whereKey($filters['team_id']))
@@ -420,14 +467,23 @@ class BiProductivity
                 fn ($member) => $byUser->has($member->id)
             ));
 
-        $rows = $teams->map(function (Team $team) use ($byUser, $entries, $unbilled, $period, $money) {
+        $rows = $teams->map(function (Team $team) use ($byUser, $entries, $unbilled, $money, $figures) {
             $members = $team->members
                 ->map(fn ($member) => $byUser->get($member->id))
                 ->filter()->values();
             $ids = $members->pluck('id');
             $teamEntries = $entries->whereIn('membership_id', $ids);
             $hours = self::hourFigures($teamEntries);
-            $capacity = (int) round($members->sum('weekly_capacity_minutes') * $period['days'] / 7);
+            // Lat 4: real capacity summed over team members; one
+            // member without a schedule makes the team total
+            // unknown instead of a partial sum.
+            $memberFigures = $ids->map(fn ($id) => $figures[$id]);
+            $incomplete = $memberFigures->filter(
+                fn ($f) => ! $f['capacity_complete']
+            )->count();
+            $sumFigure = fn (string $key) => $incomplete > 0
+                ? null : (int) $memberFigures->sum($key);
+            $capacity = $sumFigure('capacity_minutes');
             $teamUnbilled = $unbilled->whereIn('membership_id', $ids);
 
             $row = array_merge([
@@ -435,7 +491,13 @@ class BiProductivity
                 'team_name' => $team->name,
                 'member_count' => $members->count(),
                 'period_capacity_minutes' => $capacity,
-                'capacity_utilization_percent' => $capacity > 0
+                'scheduled_minutes' => $sumFigure('scheduled_minutes'),
+                'holiday_minutes' => $sumFigure('holiday_minutes'),
+                'leave_minutes' => $sumFigure('leave_minutes'),
+                'makeup_minutes' => $sumFigure('makeup_minutes'),
+                'capacity_complete' => $incomplete === 0,
+                'incomplete_capacity_members' => $incomplete,
+                'capacity_utilization_percent' => $capacity !== null && $capacity > 0
                     ? round($hours['logged_minutes'] / $capacity * 100, 2) : null,
                 'unbilled_minutes' => (int) $teamUnbilled->sum('duration_minutes'),
             ], $hours);
@@ -452,9 +514,10 @@ class BiProductivity
 
     /**
      * Zero-filled week (Mon-Sun agency) or month trend. Bucket
-     * capacity pro-rates the scoped people's weekly capacity over
-     * the bucket days inside the period; project/client filters
-     * null it out like the people table.
+     * capacity is the scoped people's real capacity over the
+     * bucket days inside the period (Lat 4); project/client
+     * filters null it out like the people table, and a member
+     * without a schedule nulls it with capacity_complete=false.
      */
     public static function trend(User $user, array $period, string $granularity, array $filters = []): array
     {
@@ -462,7 +525,6 @@ class BiProductivity
         $entries = self::entries($memberships, $period['from'], $period['to'], $filters);
         $tz = BiReport::timezone();
         $filtered = ! empty($filters['project_id']) || ! empty($filters['client_id']);
-        $weeklyCapacity = (int) $memberships->sum('weekly_capacity_minutes');
 
         $buckets = [];
         $cursor = $granularity === 'week'
@@ -480,14 +542,26 @@ class BiProductivity
                 return $day->between($clipFrom, $clipTo);
             });
             $hours = self::hourFigures($bucketEntries);
-            $days = $clipFrom->diffInDays($clipTo) + 1;
-            $capacity = $filtered ? null : (int) round($weeklyCapacity * $days / 7);
+            $figures = collect(CapacityCalendar::figuresForMany(
+                $memberships, $clipFrom, $clipTo
+            ));
+            $incomplete = $figures->filter(
+                fn ($f) => ! $f['capacity_complete']
+            )->count();
+            $sumFigure = fn (string $key) => $filtered || $incomplete > 0
+                ? null : (int) $figures->sum($key);
+            $capacity = $sumFigure('capacity_minutes');
 
             $buckets[] = array_merge([
                 'period_start' => $cursor->toDateString(),
                 'period_end' => $bucketEnd->toDateString(),
                 'label' => $granularity === 'week' ? $cursor->toDateString() : $cursor->format('Y-m'),
                 'capacity_minutes' => $capacity,
+                'scheduled_minutes' => $sumFigure('scheduled_minutes'),
+                'holiday_minutes' => $sumFigure('holiday_minutes'),
+                'leave_minutes' => $sumFigure('leave_minutes'),
+                'makeup_minutes' => $sumFigure('makeup_minutes'),
+                'capacity_complete' => $incomplete === 0,
                 'capacity_utilization_percent' => $capacity !== null && $capacity > 0
                     ? round($hours['logged_minutes'] / $capacity * 100, 2) : null,
             ], $hours);
@@ -498,9 +572,26 @@ class BiProductivity
         return $buckets;
     }
 
-    /** Section 9 data-quality signals for the scoped people/period. */
-    public static function dataQuality(Collection $memberships, Collection $entries): array
-    {
+    /**
+     * Section 9 data-quality signals for the scoped people/period.
+     * Lat 4 adds schedule/leave signals when the period is known:
+     * members without any schedule, pending leave not yet counted
+     * in capacity, and confirmed leave/holiday minutes deducted.
+     */
+    public static function dataQuality(
+        Collection $memberships, Collection $entries, ?array $period = null,
+    ): array {
+        $figures = $period
+            ? collect(CapacityCalendar::figuresForMany(
+                $memberships, $period['from'], $period['to']))
+            : collect();
+        $missingSchedule = $figures->filter(
+            fn ($f) => ! $f['capacity_complete']
+        )->count();
+        $pendingMinutes = $figures->contains(
+            fn ($f) => $f['pending_leave_minutes'] === null
+        ) ? null : (int) $figures->sum('pending_leave_minutes');
+
         $missing = $entries->whereNull('cost_rate_snapshot');
         $withEntries = $entries->pluck('membership_id')->unique();
         $openTasks = $memberships->flatMap(fn (Membership $m) => self::openAssignedTasks($m->user_id));
@@ -519,8 +610,18 @@ class BiProductivity
             'internal_missing_snapshot_entries' => $internalMissing->count(),
             'members_without_entries' => $memberships
                 ->filter(fn (Membership $m) => ! $withEntries->contains($m->id))->count(),
-            'zero_capacity_members' => $memberships
-                ->where('weekly_capacity_minutes', 0)->count(),
+            'zero_capacity_members' => $period
+                ? $figures->filter(
+                    fn ($f) => $f['weekly_scheduled_minutes'] === 0
+                )->count()
+                : $memberships->where('weekly_capacity_minutes', 0)->count(),
+            'missing_schedule_members' => $missingSchedule,
+            'pending_leave_records' => (int) $figures->sum('pending_leave_records'),
+            'pending_leave_minutes' => $period ? $pendingMinutes : null,
+            'confirmed_leave_minutes' => $missingSchedule > 0 || ! $period
+                ? null : (int) $figures->sum('leave_minutes'),
+            'holiday_minutes' => $missingSchedule > 0 || ! $period
+                ? null : (int) $figures->sum('holiday_minutes'),
             'open_tasks_missing_estimate' => $openTasks
                 ->whereNull('estimated_minutes')->count(),
             'entries_on_done_or_closed_minutes' => (int) $closedWork->sum('duration_minutes'),

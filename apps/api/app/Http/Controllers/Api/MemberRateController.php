@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Agency;
 use App\Models\Membership;
 use App\Models\MembershipRateHistory;
+use App\Support\CapacityCalendar;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -27,13 +28,16 @@ class MemberRateController extends Controller
     {
         $agency = Agency::find(Tenant::id());
 
-        $rows = Membership::query()
+        $memberships = Membership::query()
             ->where('kind', Membership::KIND_STAFF)
             ->where('is_active', true)
             ->with(['user', 'roles'])
             ->get()
             ->sortBy(fn (Membership $m) => $m->user->name)
-            ->map(fn (Membership $m) => $this->present($m))
+            ->values();
+        $schedules = CapacityCalendar::schedulesFor($memberships);
+        $rows = $memberships
+            ->map(fn (Membership $m) => $this->present($m, $schedules))
             ->values();
 
         return response()->json([
@@ -170,8 +174,15 @@ class MemberRateController extends Controller
         return $rate === null ? null : round((float) $rate, 2);
     }
 
-    private function present(Membership $membership): array
+    private function present(Membership $membership, ?array $schedules = null): array
     {
+        // Lat 4: weekly capacity shown here is the effective work
+        // schedule total (member override, else agency default);
+        // editing it rewrites the override as a Mon-Fri spread.
+        // Null when no schedule exists — incomplete, not zero.
+        ['schedule' => $schedule, 'source' => $source] =
+            CapacityCalendar::scheduleOf($membership, $schedules);
+
         return [
             'membership_id' => $membership->id,
             'user_id' => $membership->user_id,
@@ -180,7 +191,8 @@ class MemberRateController extends Controller
             'roles' => $membership->roleKeys(),
             'cost_rate' => $membership->cost_rate !== null ? (float) $membership->cost_rate : null,
             'billable_rate' => $membership->billable_rate !== null ? (float) $membership->billable_rate : null,
-            'weekly_capacity_minutes' => (int) $membership->weekly_capacity_minutes,
+            'weekly_capacity_minutes' => $schedule?->weeklyMinutes(),
+            'schedule_source' => $source,
         ];
     }
 }

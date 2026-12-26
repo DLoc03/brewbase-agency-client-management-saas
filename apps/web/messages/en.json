@@ -600,8 +600,9 @@
       "fileDownloadUnlockedManual": "{actor} manually unlocked downloads of {file} before payment completed"
     },
     "loadError": "Could not load. Please try again.",
-    "commentRequired": "Comment is required.",
-    "alreadyResponded": "Already responded.",
+    "commentRequired": "Enter a comment for this request before choosing Request changes.",
+    "commentTooLong": "The comment is too long, at most 5,000 characters.",
+    "alreadyResponded": "This request was already responded to; the list has been refreshed.",
     "historyDecisionApproved": "approved",
     "historyDecisionChanges": "requested changes",
     "nav": {

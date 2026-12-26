@@ -600,8 +600,9 @@
       "fileDownloadUnlockedManual": "{actor} đã mở tay khoá tải file {file} trước khi thanh toán đủ"
     },
     "loadError": "Không tải được. Vui lòng thử lại.",
-    "commentRequired": "Nhận xét là bắt buộc.",
-    "alreadyResponded": "Đã được xử lý.",
+    "commentRequired": "Hãy nhập nhận xét cho yêu cầu này trước khi bấm Yêu cầu chỉnh sửa.",
+    "commentTooLong": "Nhận xét quá dài, tối đa 5.000 ký tự.",
+    "alreadyResponded": "Yêu cầu này đã được phản hồi rồi, danh sách đã được tải lại.",
     "historyDecisionApproved": "đồng ý",
     "historyDecisionChanges": "yêu cầu chỉnh sửa",
     "nav": {

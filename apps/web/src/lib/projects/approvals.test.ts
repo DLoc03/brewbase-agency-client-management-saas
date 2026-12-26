@@ -10,6 +10,8 @@ import {
   isApprovalResponded,
   recordFilenameFromDisposition,
   sortApprovalsByDue,
+  portalApprovalCommentErrorKey,
+  portalApprovalResponseError,
 } from "./approvals";
 
 describe("approvalDueState", () => {
@@ -109,5 +111,30 @@ describe("approval reconciliation dates (FIX-094)", () => {
     expect(approvalRespondedLabelKey("approved")).toBe("approvalDates.approvedAt");
     expect(approvalRespondedLabelKey("changes_requested")).toBe("approvalDates.changesRequestedAt");
     expect(approvalRespondedLabelKey("pending")).toBe("approvalDates.respondedAt");
+  });
+});
+
+describe("Portal respond validation lands on the comment field (Lat 5 acceptance)", () => {
+  it("requires a comment only when requesting changes", () => {
+    expect(portalApprovalCommentErrorKey("changes_requested", "  ")).toBe("commentRequired");
+    expect(portalApprovalCommentErrorKey("changes_requested", "Sua mau nay")).toBeNull();
+    expect(portalApprovalCommentErrorKey("approved", "")).toBeNull();
+  });
+  it("caps the comment at the backend limit on either decision", () => {
+    const long = "x".repeat(5001);
+    expect(portalApprovalCommentErrorKey("changes_requested", long)).toBe("commentTooLong");
+    expect(portalApprovalCommentErrorKey("approved", long)).toBe("commentTooLong");
+  });
+  it("maps a comment VALIDATION_FAILED to the comment field, not already-responded", () => {
+    const body = { error: { code: "VALIDATION_FAILED", details: { comment: ["required"] } } };
+    expect(portalApprovalResponseError(body, "")).toEqual({ field: "comment", key: "commentRequired" });
+    expect(portalApprovalResponseError(body, "x".repeat(5001))).toEqual({ field: "comment", key: "commentTooLong" });
+  });
+  it("keeps the already-responded race and other failures at form level", () => {
+    expect(portalApprovalResponseError({ error: { code: "APPROVAL_ALREADY_RESPONDED" } }, "hi"))
+      .toEqual({ field: "form", key: "alreadyResponded" });
+    expect(portalApprovalResponseError(null, "hi")).toEqual({ field: "form", key: "loadError" });
+    expect(portalApprovalResponseError({ error: { code: "VALIDATION_FAILED", details: { decision: ["bad"] } } }, "hi"))
+      .toEqual({ field: "form", key: "loadError" });
   });
 });

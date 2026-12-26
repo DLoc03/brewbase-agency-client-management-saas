@@ -28,7 +28,11 @@ import { ApprovalDueChip } from "@/components/projects/ApprovalDueChip";
 import { ApprovalDates } from "@/components/projects/ApprovalDates";
 import { ApprovalBatchHistory, type ApprovalBatchHistoryData } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
-import { sortApprovalsByDue } from "@/lib/projects/approvals";
+import {
+  portalApprovalCommentErrorKey,
+  portalApprovalResponseError,
+  sortApprovalsByDue,
+} from "@/lib/projects/approvals";
 import { HelpHint } from "@/components/ui/HelpHint";
 
 /**
@@ -230,8 +234,13 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [approvals, setApprovals] = useState<PortalApproval[]>([]);
   const [respondingId, setRespondingId] = useState<number | null>(null);
-  const [responseComment, setResponseComment] = useState("");
-  const [approvalError, setApprovalError] = useState<string | null>(null);
+  // Per-request state: several pending approvals render side by
+  // side, so a shared comment/error would mirror one request's
+  // text into every box and park the message at the card heading
+  // instead of under the input that owns it (UI_GUIDELINES §10).
+  const [responseComments, setResponseComments] = useState<Record<number, string>>({});
+  const [approvalFieldErrors, setApprovalFieldErrors] = useState<Record<number, string>>({});
+  const [approvalFormErrors, setApprovalFormErrors] = useState<Record<number, string>>({});
   const [history, setHistory] = useState<HistoryEvent[]>([]);
   const [invoices, setInvoices] = useState<PortalInvoiceLite[] | null>(null);
 
@@ -327,9 +336,16 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   };
 
   const handleRespond = async (approvalId: number, decision: "approved" | "changes_requested") => {
-    setApprovalError(null);
-    if (decision === "changes_requested" && !responseComment.trim()) {
-      setApprovalError(t("commentRequired"));
+    const comment = responseComments[approvalId] ?? "";
+    const clearErrors = () => {
+      setApprovalFieldErrors((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
+      setApprovalFormErrors((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
+    };
+    clearErrors();
+    const commentErrorKey = portalApprovalCommentErrorKey(decision, comment);
+    if (commentErrorKey) {
+      setApprovalFieldErrors((prev) => ({ ...prev, [approvalId]: t(commentErrorKey) }));
+      document.getElementById(`approval-comment-${approvalId}`)?.focus();
       return;
     }
     setRespondingId(approvalId);
@@ -337,22 +353,30 @@ function ProjectDetail({ projectId }: { projectId: string }) {
       const res = await fetch(`/api/portal/projects/${projectId}/approvals/${approvalId}/respond`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ decision, comment: responseComment.trim() || undefined }),
+        body: JSON.stringify({ decision, comment: comment.trim() || undefined }),
       });
       expireSessionIfUnauthorized("portal", res.status, `/api/portal/projects/${projectId}/approvals/${approvalId}/respond`);
-      if (res.status === 422) {
-        setApprovalError(t("alreadyResponded"));
-        const r = await fetch(`/api/portal/projects/${projectId}/approvals?per_page=100`, { headers: { Accept: "application/json" } });
-        expireSessionIfUnauthorized("portal", r.status, `/api/portal/projects/${projectId}/approvals?per_page=100`);
-        if (r.ok) { const b = await r.json(); setApprovals(b.data || []); }
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const mapped = portalApprovalResponseError(body, comment);
+        if (mapped.field === "comment") {
+          setApprovalFieldErrors((prev) => ({ ...prev, [approvalId]: t(mapped.key) }));
+          document.getElementById(`approval-comment-${approvalId}`)?.focus();
+        } else {
+          setApprovalFormErrors((prev) => ({ ...prev, [approvalId]: t(mapped.key) }));
+        }
+        if (mapped.key === "alreadyResponded") {
+          const r = await fetch(`/api/portal/projects/${projectId}/approvals?per_page=100`, { headers: { Accept: "application/json" } });
+          expireSessionIfUnauthorized("portal", r.status, `/api/portal/projects/${projectId}/approvals?per_page=100`);
+          if (r.ok) { const b = await r.json(); setApprovals(b.data || []); }
+        }
         return;
       }
-      if (!res.ok) throw new Error("fail");
       const b = await res.json();
       setApprovals((prev) => prev.map((a) => (a.id === approvalId ? b.data : a)));
-      setResponseComment("");
+      setResponseComments((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
     } catch {
-      setApprovalError(t("loadError"));
+      setApprovalFormErrors((prev) => ({ ...prev, [approvalId]: t("loadError") }));
     } finally {
       setRespondingId(null);
     }
@@ -761,7 +785,6 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             {tab === "approvals" && (
               <PortalCard className="p-5 sm:p-6">
                 <h2 className="text-lg font-semibold text-slate-900">{t("approvals")}</h2>
-                {approvalError && <p className="mt-2 text-sm text-red-700">{approvalError}</p>}
                 {approvals.length === 0 ? (
                   <p className="mt-4 text-sm text-slate-500">{t("noApprovals")}</p>
                 ) : (
@@ -792,7 +815,27 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                         <ApprovalBatchHistory approval={a} className="mt-1" />
                         {a.status === "pending" && (
                           <div className="mt-3 space-y-2">
-                            <textarea value={responseComment} onChange={(e) => setResponseComment(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--brand-ink)] focus:ring-2 focus:ring-[var(--brand-ink)]/30" placeholder={t("comment")} />
+                            <textarea
+                              id={`approval-comment-${a.id}`}
+                              value={responseComments[a.id] ?? ""}
+                              onChange={(e) => {
+                                setResponseComments((prev) => ({ ...prev, [a.id]: e.target.value }));
+                                if (approvalFieldErrors[a.id]) {
+                                  setApprovalFieldErrors((prev) => { const next = { ...prev }; delete next[a.id]; return next; });
+                                }
+                              }}
+                              rows={2}
+                              aria-invalid={approvalFieldErrors[a.id] ? true : undefined}
+                              aria-describedby={approvalFieldErrors[a.id] ? `approval-comment-error-${a.id}` : undefined}
+                              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:ring-2 ${approvalFieldErrors[a.id] ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 focus:border-[var(--brand-ink)] focus:ring-[var(--brand-ink)]/30"}`}
+                              placeholder={t("comment")}
+                            />
+                            {approvalFieldErrors[a.id] && (
+                              <p id={`approval-comment-error-${a.id}`} role="alert" className="text-sm text-red-700">{approvalFieldErrors[a.id]}</p>
+                            )}
+                            {approvalFormErrors[a.id] && (
+                              <p role="alert" className="text-sm text-red-700">{approvalFormErrors[a.id]}</p>
+                            )}
                             <div className="flex flex-wrap gap-2">
                               <button type="button" disabled={respondingId === a.id} onClick={() => handleRespond(a.id, "approved")} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-medium text-[var(--brand-on)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50">
                                 <Icon name="check" className="h-3.5 w-3.5" />

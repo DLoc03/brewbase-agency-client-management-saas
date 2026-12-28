@@ -159,7 +159,7 @@ export default function TeamsPage() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
-                    <h3 className="truncate font-semibold whitespace-nowrap max-w-full">{team.name}</h3>
+                    <h3 className="truncate font-medium whitespace-nowrap max-w-full">{team.name}</h3>
                     <p className="truncate text-xs text-muted-foreground whitespace-nowrap max-w-full">{team.description ?? "—"}</p>
                   </div>
                   <div className="flex shrink-0 items-start gap-1">

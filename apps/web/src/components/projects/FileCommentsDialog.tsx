@@ -244,7 +244,7 @@ export function FileCommentsDialog({
                     />
                     <div className="min-w-0 flex-1">
                       <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="truncate font-semibold">{authorName}</span>
+                        <span className="truncate font-medium">{authorName}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">
                           {new Date(comment.created_at).toLocaleString(locale)}
                           {isEditedFileComment(comment) ? ` · ${t("edited")}` : ""}

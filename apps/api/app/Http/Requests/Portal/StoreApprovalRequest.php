@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Portal;
 
 use App\Exceptions\ApiException;
+use App\Models\DeliveryBatch;
 use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -44,6 +45,11 @@ class StoreApprovalRequest extends FormRequest
             // Optional approval deadline (DEC-042 AP-2), a plain
             // date read in the agency timezone.
             'due_date' => ['nullable', 'date'],
+            // Lat 5 (BI-105): pick an existing delivery batch, name
+            // a new one, or omit both and one is auto-created per
+            // send (settled default Q6).
+            'delivery_batch_id' => ['nullable', 'integer'],
+            'batch_title' => ['nullable', 'string', 'max:255'],
         ];
     }
 
@@ -65,6 +71,21 @@ class StoreApprovalRequest extends FormRequest
                 } elseif ($file->agency_id !== Tenant::id()
                     || $file->project_id !== $this->project()?->id) {
                     throw new ApiException('CROSS_TENANT_REFERENCE', 422, ['field' => 'file_id']);
+                }
+            }
+
+            if ($this->filled('delivery_batch_id')) {
+                // Bypass reason: unscoped lookup is safe — agency_id
+                // and project_id are verified explicitly right below,
+                // and a foreign row answers 422 CROSS_TENANT_REFERENCE
+                // instead of looking like a missing batch.
+                $batch = DeliveryBatch::withoutGlobalScopes()
+                    ->find($this->input('delivery_batch_id'));
+                if (! $batch) {
+                    $validator->errors()->add('delivery_batch_id', 'Delivery batch not found.');
+                } elseif ($batch->agency_id !== Tenant::id()
+                    || $batch->project_id !== $this->project()?->id) {
+                    throw new ApiException('CROSS_TENANT_REFERENCE', 422, ['field' => 'delivery_batch_id']);
                 }
             }
 

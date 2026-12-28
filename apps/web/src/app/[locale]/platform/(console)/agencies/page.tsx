@@ -179,7 +179,7 @@ export default function PlatformAgenciesPage() {
                   className={`flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-5 ${a.is_deleted ? "opacity-70" : "cursor-pointer transition-shadow hover:shadow-md"}`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{a.name}</span>
+                    <span className="font-medium text-slate-900">{a.name}</span>
                     <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${a.is_deleted ? "bg-red-100 text-red-800" : statusBadgeClass(a.is_locked ? "inactive" : "active")}`}>
                       {a.is_deleted ? t("statuses.deleted") : a.is_locked ? t("statuses.locked") : t("statuses.active")}
                     </span>

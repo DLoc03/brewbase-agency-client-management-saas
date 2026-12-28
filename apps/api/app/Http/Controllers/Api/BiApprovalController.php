@@ -64,6 +64,7 @@ class BiApprovalController extends Controller
                 ))
             ))->all(),
             'repeat_requests' => BiApprovals::repeatFigures($request->user(), $period, $data),
+            'batch_rounds' => BiApprovals::batchRoundFigures($request->user(), $period, $data),
             'pending' => $pending,
             'locked_files' => $locked['totals'],
             'manual_unlocks_count' => BiApprovals::manualUnlocks($request->user(), $period, $data),
@@ -164,10 +165,11 @@ class BiApprovalController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
-        $query = BiApprovals::query($request->user(), $data)
+        $query = BiApprovals::withExtensionCount(BiApprovals::query($request->user(), $data))
             ->with(['project:id,client_id,name', 'project.client:id,name',
                 'file:id,version_group_id,version_number,original_name',
-                'milestone:id,name', 'creator:id,name', 'responder:id,name']);
+                'milestone:id,name', 'creator:id,name', 'responder:id,name',
+                'deliveryBatch:id,title']);
         if (! empty($data['group'])) {
             $query->where('status', ApprovalRequest::STATUS_PENDING);
             $this->applyPendingGroup($query, $data['group']);
@@ -407,6 +409,11 @@ class BiApprovalController extends Controller
             'response_hours' => $r->responded_at
                 ? round($r->created_at->diffInSeconds($r->responded_at) / 3600, 2) : null,
             'due_date' => $r->due_date?->toDateString(),
+            'original_due_date' => $r->original_due_date?->toDateString(),
+            'history_tracked' => $r->historyTracked(),
+            'extension_count' => $r->extensionCount(),
+            'delivery_batch_id' => $r->delivery_batch_id,
+            'delivery_batch_title' => $r->deliveryBatch?->title,
             'is_overdue' => $r->isOverdue($tz),
             'age_days' => (int) floor($r->created_at->diffInSeconds(Carbon::now('UTC')) / 86400),
             'reminder_due_sent_at' => $r->reminder_due_sent_at?->toIso8601String(),
@@ -420,11 +427,13 @@ class BiApprovalController extends Controller
             ? [$first, 'Đã gửi', 'Đã phản hồi', 'Đang chờ trong cohort',
                 'Tỷ lệ hoàn thiện cohort %', 'Đã duyệt', 'Yêu cầu sửa',
                 'Tỉ lệ duyệt %', 'Trung vị phản hồi (giờ)', 'Trung bình phản hồi (giờ)',
-                'Đúng hạn %']
+                'Đúng hạn cuối %', 'Đúng hạn gốc %', 'Chưa đo được hạn gốc',
+                'Tổng số lần gia hạn', 'Yêu cầu có gia hạn']
             : [$first, 'Sent', 'Responded', 'Pending in cohort',
                 'Cohort completion %', 'Approved', 'Changes requested',
                 'Approval rate %', 'Median response (hours)', 'Mean response (hours)',
-                'On-time %'];
+                'On-time final %', 'On-time original %', 'Original not measurable',
+                'Extensions total', 'Requests extended'];
     }
 
     private function figureRow(?string $name, array $r): array
@@ -433,7 +442,9 @@ class BiApprovalController extends Controller
             $r['pending_in_cohort_count'], $r['cohort_completion_percent'],
             $r['approved_count'], $r['changes_requested_count'],
             $r['approval_rate_percent'], $r['median_response_hours'],
-            $r['mean_response_hours'], $r['on_time_rate_percent']];
+            $r['mean_response_hours'], $r['on_time_final_rate_percent'],
+            $r['on_time_original_rate_percent'], $r['original_not_measurable_count'],
+            $r['extensions_total'], $r['extended_requests_count']];
     }
 
     private function deny(Request $request): ?JsonResponse

@@ -33,7 +33,7 @@ class PortalApprovalController extends Controller
         // Pending first, then newest — the client sees what needs
         // their decision before the answered history.
         $approvals = $project->approvalRequests()
-            ->with(['creator', 'responder', 'file', 'agency'])
+            ->with(ApprovalRequest::RESOURCE_RELATIONS)
             ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [ApprovalRequest::STATUS_PENDING])
             // Soonest deadline first among pending; no deadline last.
             ->orderByRaw('due_date IS NULL')
@@ -84,7 +84,7 @@ class PortalApprovalController extends Controller
         );
 
         return ApprovalRequestResource::make(
-            $approval->refresh()->load(['creator', 'responder', 'file'])
+            $approval->refresh()->load(ApprovalRequest::RESOURCE_RELATIONS)
         );
     }
 

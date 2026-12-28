@@ -344,7 +344,11 @@ export type BackfillWarning = "current_differs_from_historical" | "billable_rate
 export interface BackfillEntry {
   id: number;
   membership: { id: number; user_id: number; name: string };
-  project: { id: number; name: string };
+  entry_type?: string;
+  internal_activity_key?: string | null;
+  internal_activity_category?: { id: number; name: string } | null;
+  /** Null for internal entries (Lat 2) — they belong to no project. */
+  project: { id: number; name: string } | null;
   task: { id: number; title: string } | null;
   work_date: string;
   started_at: string;

@@ -113,6 +113,12 @@ class Project extends Model
         return $this->hasMany(ApprovalRequest::class);
     }
 
+    /** Delivery batches grouping approval sends (Lat 5, BI-105). */
+    public function deliveryBatches(): HasMany
+    {
+        return $this->hasMany(DeliveryBatch::class);
+    }
+
     /**
      * Budget reconciliation figures (docs/FINANCE_CONTRACT.md section
      * 6), computed at read time: the sum of this project's live

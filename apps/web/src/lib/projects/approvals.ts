@@ -161,3 +161,53 @@ export function recordFilenameFromDisposition(
   if (plain?.[1]) return plain[1].trim();
   return fallback;
 }
+
+/** Backend cap on the Portal response comment (RespondApprovalRequest). */
+export const APPROVAL_COMMENT_MAX = 5000;
+
+export type PortalApprovalResponseError =
+  | { field: "comment"; key: "commentRequired" | "commentTooLong" }
+  | { field: "form"; key: "alreadyResponded" | "loadError" };
+
+/**
+ * Map a failed Portal respond call to the exact input that owns the
+ * error (UI_GUIDELINES §10): a VALIDATION_FAILED naming `comment`
+ * belongs under that request's comment box — never under the card
+ * heading and never relabelled "already responded", which is only
+ * the APPROVAL_ALREADY_RESPONDED race. Keys are Portal-namespace
+ * suffixes; raw API messages never reach the screen.
+ */
+export function portalApprovalResponseError(
+  body: unknown,
+  comment: string,
+): PortalApprovalResponseError {
+  const error = (body as { error?: { code?: unknown; details?: unknown } } | null)?.error;
+  if (error?.code === "VALIDATION_FAILED") {
+    const details = error.details as Record<string, unknown> | null | undefined;
+    if (details && "comment" in details) {
+      return {
+        field: "comment",
+        key: comment.trim().length > APPROVAL_COMMENT_MAX ? "commentTooLong" : "commentRequired",
+      };
+    }
+  }
+  if (error?.code === "APPROVAL_ALREADY_RESPONDED") {
+    return { field: "form", key: "alreadyResponded" };
+  }
+  return { field: "form", key: "loadError" };
+}
+
+/**
+ * Client-side check mirroring the backend rules, so the common
+ * cases never round-trip: requesting changes needs a comment, and
+ * any comment is capped. Returns the Portal key for the comment
+ * field, or null when the input is acceptable.
+ */
+export function portalApprovalCommentErrorKey(
+  decision: "approved" | "changes_requested",
+  comment: string,
+): "commentRequired" | "commentTooLong" | null {
+  if (comment.trim().length > APPROVAL_COMMENT_MAX) return "commentTooLong";
+  if (decision === "changes_requested" && !comment.trim()) return "commentRequired";
+  return null;
+}

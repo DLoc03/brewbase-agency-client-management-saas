@@ -58,7 +58,7 @@ class TimeCostBackfillController extends Controller
         $status = $data['status'] ?? 'missing';
 
         $query = TimeEntry::query()
-            ->with(['membership.user', 'project', 'task'])
+            ->with(['membership.user', 'project', 'task', 'internalActivityCategory:id,name'])
             ->when($status === 'missing', fn ($q) => $q->whereNull('cost_rate_snapshot'))
             ->when($status === 'has_snapshot', fn ($q) => $q->whereNotNull('cost_rate_snapshot'))
             ->when(isset($data['membership_id']), fn ($q) => $q->where('membership_id', $data['membership_id']))
@@ -147,7 +147,7 @@ class TimeCostBackfillController extends Controller
             // already filled a snapshot turns this one into a
             // per-record already_has_snapshot, never an overwrite.
             $entries = TimeEntry::query()
-                ->with(['membership.user', 'project', 'task'])
+                ->with(['membership.user', 'project', 'task', 'internalActivityCategory:id,name'])
                 ->whereIn('id', $ids)
                 ->orderBy('id')
                 ->lockForUpdate()
@@ -259,7 +259,7 @@ class TimeCostBackfillController extends Controller
     private function loadEntries(array $ids)
     {
         $entries = TimeEntry::query()
-            ->with(['membership.user', 'project', 'task'])
+            ->with(['membership.user', 'project', 'task', 'internalActivityCategory:id,name'])
             ->whereIn('id', $ids)
             ->orderBy('id')
             ->get();
@@ -379,6 +379,12 @@ class TimeCostBackfillController extends Controller
             ],
             'entry_type' => $entry->entry_type,
             'internal_activity_key' => $entry->internal_activity_key,
+            // Internal entries (Lat 2) have no project; the page
+            // labels them by activity instead of project name.
+            'internal_activity_category' => $entry->internalActivityCategory !== null ? [
+                'id' => $entry->internalActivityCategory->id,
+                'name' => $entry->internalActivityCategory->name,
+            ] : null,
             'project' => $entry->project !== null ? [
                 'id' => $entry->project_id,
                 'name' => $entry->project->name,

@@ -417,7 +417,7 @@ export default function ProjectsPage() {
                 >
                   <div className="flex min-w-0 items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="truncate font-semibold">{p.name}</h3>
+                      <h3 className="truncate font-medium">{p.name}</h3>
                       <p className="truncate text-xs text-muted-foreground">
                         {p.client?.name ?? "—"}
                       </p>

@@ -26,8 +26,13 @@ import {
 import { DownloadLockChip } from "@/components/projects/DownloadLockChip";
 import { ApprovalDueChip } from "@/components/projects/ApprovalDueChip";
 import { ApprovalDates } from "@/components/projects/ApprovalDates";
+import { ApprovalBatchHistory, type ApprovalBatchHistoryData } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
-import { sortApprovalsByDue } from "@/lib/projects/approvals";
+import {
+  portalApprovalCommentErrorKey,
+  portalApprovalResponseError,
+  sortApprovalsByDue,
+} from "@/lib/projects/approvals";
 import { HelpHint } from "@/components/ui/HelpHint";
 
 /**
@@ -85,7 +90,7 @@ function Dropzone({ onFile, label, error }: { onFile: (f: File) => void; label: 
 }
 
 interface PortalFile { id: number; original_name: string; size_bytes: number; mime_type: string; uploader_kind: string; client_visible: boolean; version_group_id?: number; version_number?: number; is_current_version?: boolean; comments_count?: number; download_locked?: boolean; download_lock?: DownloadLockState | null; created_at: string; uploaded_by?: { id: number; name: string } }
-interface PortalApproval { id: number; title: string; description: string | null; status: string; due_date?: string | null; is_overdue?: boolean; file_version_number?: number | null; response_comment: string | null; responded_at: string | null; created_at: string; created_by?: { id: number; name: string } | null; responded_by?: { id: number; name: string } }
+interface PortalApproval extends ApprovalBatchHistoryData { id: number; title: string; description: string | null; status: string; due_date?: string | null; is_overdue?: boolean; file_version_number?: number | null; response_comment: string | null; responded_at: string | null; created_at: string; created_by?: { id: number; name: string } | null; responded_by?: { id: number; name: string } }
 interface HistoryEvent { type: string; occurred_at: string; [k: string]: unknown }
 interface PortalInvoiceLite { id: number; status: string; total: string | number; paid_total: string | number; balance_due: string | number; project: { id: number; name: string } | null }
 
@@ -229,8 +234,13 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [approvals, setApprovals] = useState<PortalApproval[]>([]);
   const [respondingId, setRespondingId] = useState<number | null>(null);
-  const [responseComment, setResponseComment] = useState("");
-  const [approvalError, setApprovalError] = useState<string | null>(null);
+  // Per-request state: several pending approvals render side by
+  // side, so a shared comment/error would mirror one request's
+  // text into every box and park the message at the card heading
+  // instead of under the input that owns it (UI_GUIDELINES §10).
+  const [responseComments, setResponseComments] = useState<Record<number, string>>({});
+  const [approvalFieldErrors, setApprovalFieldErrors] = useState<Record<number, string>>({});
+  const [approvalFormErrors, setApprovalFormErrors] = useState<Record<number, string>>({});
   const [history, setHistory] = useState<HistoryEvent[]>([]);
   const [invoices, setInvoices] = useState<PortalInvoiceLite[] | null>(null);
 
@@ -326,9 +336,16 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   };
 
   const handleRespond = async (approvalId: number, decision: "approved" | "changes_requested") => {
-    setApprovalError(null);
-    if (decision === "changes_requested" && !responseComment.trim()) {
-      setApprovalError(t("commentRequired"));
+    const comment = responseComments[approvalId] ?? "";
+    const clearErrors = () => {
+      setApprovalFieldErrors((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
+      setApprovalFormErrors((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
+    };
+    clearErrors();
+    const commentErrorKey = portalApprovalCommentErrorKey(decision, comment);
+    if (commentErrorKey) {
+      setApprovalFieldErrors((prev) => ({ ...prev, [approvalId]: t(commentErrorKey) }));
+      document.getElementById(`approval-comment-${approvalId}`)?.focus();
       return;
     }
     setRespondingId(approvalId);
@@ -336,22 +353,30 @@ function ProjectDetail({ projectId }: { projectId: string }) {
       const res = await fetch(`/api/portal/projects/${projectId}/approvals/${approvalId}/respond`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ decision, comment: responseComment.trim() || undefined }),
+        body: JSON.stringify({ decision, comment: comment.trim() || undefined }),
       });
       expireSessionIfUnauthorized("portal", res.status, `/api/portal/projects/${projectId}/approvals/${approvalId}/respond`);
-      if (res.status === 422) {
-        setApprovalError(t("alreadyResponded"));
-        const r = await fetch(`/api/portal/projects/${projectId}/approvals?per_page=100`, { headers: { Accept: "application/json" } });
-        expireSessionIfUnauthorized("portal", r.status, `/api/portal/projects/${projectId}/approvals?per_page=100`);
-        if (r.ok) { const b = await r.json(); setApprovals(b.data || []); }
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const mapped = portalApprovalResponseError(body, comment);
+        if (mapped.field === "comment") {
+          setApprovalFieldErrors((prev) => ({ ...prev, [approvalId]: t(mapped.key) }));
+          document.getElementById(`approval-comment-${approvalId}`)?.focus();
+        } else {
+          setApprovalFormErrors((prev) => ({ ...prev, [approvalId]: t(mapped.key) }));
+        }
+        if (mapped.key === "alreadyResponded") {
+          const r = await fetch(`/api/portal/projects/${projectId}/approvals?per_page=100`, { headers: { Accept: "application/json" } });
+          expireSessionIfUnauthorized("portal", r.status, `/api/portal/projects/${projectId}/approvals?per_page=100`);
+          if (r.ok) { const b = await r.json(); setApprovals(b.data || []); }
+        }
         return;
       }
-      if (!res.ok) throw new Error("fail");
       const b = await res.json();
       setApprovals((prev) => prev.map((a) => (a.id === approvalId ? b.data : a)));
-      setResponseComment("");
+      setResponseComments((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
     } catch {
-      setApprovalError(t("loadError"));
+      setApprovalFormErrors((prev) => ({ ...prev, [approvalId]: t("loadError") }));
     } finally {
       setRespondingId(null);
     }
@@ -528,7 +553,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                 <div className="flex shrink-0 items-center gap-3">
                   <Avatar name={project.project_manager.name} seed={project.project_manager.id} userId={project.project_manager.id} surface="portal" className="h-10 w-10 text-sm" />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-slate-900">{project.project_manager.name}</p>
+                    <p className="truncate text-sm font-medium text-slate-900">{project.project_manager.name}</p>
                     <p className="truncate text-xs text-slate-500">{td("projectManager")}</p>
                   </div>
                 </div>
@@ -760,7 +785,6 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             {tab === "approvals" && (
               <PortalCard className="p-5 sm:p-6">
                 <h2 className="text-lg font-semibold text-slate-900">{t("approvals")}</h2>
-                {approvalError && <p className="mt-2 text-sm text-red-700">{approvalError}</p>}
                 {approvals.length === 0 ? (
                   <p className="mt-4 text-sm text-slate-500">{t("noApprovals")}</p>
                 ) : (
@@ -783,14 +807,35 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                         {a.created_by && (
                           <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
                             <Avatar name={a.created_by.name} seed={a.created_by.id} userId={a.created_by.id} surface="portal" className="h-5 w-5 shrink-0 text-[9px]" />
-                            <span className="truncate font-semibold text-slate-700">{a.created_by.name}</span>
+                            <span className="truncate font-medium text-slate-700">{a.created_by.name}</span>
                           </p>
                         )}
                         {a.description && <p className="mt-1 text-sm text-slate-500">{a.description}</p>}
                         <ApprovalDates approval={a} timeZone={session?.membership?.agency?.timezone} className="mt-1 text-xs tabular-nums text-slate-500" />
+                        <ApprovalBatchHistory approval={a} className="mt-1" />
                         {a.status === "pending" && (
                           <div className="mt-3 space-y-2">
-                            <textarea value={responseComment} onChange={(e) => setResponseComment(e.target.value)} rows={2} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[var(--brand-ink)] focus:ring-2 focus:ring-[var(--brand-ink)]/30" placeholder={t("comment")} />
+                            <textarea
+                              id={`approval-comment-${a.id}`}
+                              value={responseComments[a.id] ?? ""}
+                              onChange={(e) => {
+                                setResponseComments((prev) => ({ ...prev, [a.id]: e.target.value }));
+                                if (approvalFieldErrors[a.id]) {
+                                  setApprovalFieldErrors((prev) => { const next = { ...prev }; delete next[a.id]; return next; });
+                                }
+                              }}
+                              rows={2}
+                              aria-invalid={approvalFieldErrors[a.id] ? true : undefined}
+                              aria-describedby={approvalFieldErrors[a.id] ? `approval-comment-error-${a.id}` : undefined}
+                              className={`w-full rounded-lg border bg-white px-3 py-2 text-sm outline-none focus:ring-2 ${approvalFieldErrors[a.id] ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 focus:border-[var(--brand-ink)] focus:ring-[var(--brand-ink)]/30"}`}
+                              placeholder={t("comment")}
+                            />
+                            {approvalFieldErrors[a.id] && (
+                              <p id={`approval-comment-error-${a.id}`} role="alert" className="text-sm text-red-700">{approvalFieldErrors[a.id]}</p>
+                            )}
+                            {approvalFormErrors[a.id] && (
+                              <p role="alert" className="text-sm text-red-700">{approvalFormErrors[a.id]}</p>
+                            )}
                             <div className="flex flex-wrap gap-2">
                               <button type="button" disabled={respondingId === a.id} onClick={() => handleRespond(a.id, "approved")} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--brand)] px-3 py-1.5 text-xs font-medium text-[var(--brand-on)] transition-colors hover:bg-[var(--brand-hover)] disabled:opacity-50">
                                 <Icon name="check" className="h-3.5 w-3.5" />
@@ -846,7 +891,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                           {f.uploaded_by && (
                             <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
                               <Avatar name={f.uploaded_by.name} seed={f.uploaded_by.id} userId={f.uploaded_by.id} surface="portal" className="h-5 w-5 shrink-0 text-[9px]" />
-                              <span className="truncate"><span className="font-semibold text-slate-700">{f.uploaded_by.name}</span> · {String(f.created_at).slice(0, 10)}</span>
+                              <span className="truncate"><span className="font-medium text-slate-700">{f.uploaded_by.name}</span> · {String(f.created_at).slice(0, 10)}</span>
                             </p>
                           )}
                           {isDownloadBlocked(f) && (

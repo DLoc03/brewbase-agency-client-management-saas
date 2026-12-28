@@ -311,6 +311,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     Route::delete('/projects/{project}/files/{fileId}/comments/{commentId}', [ProjectPortalCommentController::class, 'destroyForFile'])->middleware('permission:projects.view');
 
     Route::get('/projects/{project}/approvals', [ProjectApprovalController::class, 'index'])->middleware('permission:projects.view');
+    // Lat 5 (BI-105): delivery batches — list for the batch picker
+    // (project visibility), create behind portal.approvals.manage
+    // like sending an approval itself.
+    Route::get('/projects/{project}/delivery-batches', [ProjectApprovalController::class, 'batches'])->middleware('permission:projects.view');
+    Route::post('/projects/{project}/delivery-batches', [ProjectApprovalController::class, 'storeBatch'])->middleware('permission:portal.approvals.manage');
     Route::post('/projects/{project}/approvals', [ProjectApprovalController::class, 'store'])->middleware('permission:portal.approvals.manage');
     Route::patch('/projects/{project}/approvals/{approvalId}', [ProjectApprovalController::class, 'update'])->middleware('permission:portal.approvals.manage');
     Route::delete('/projects/{project}/approvals/{approvalId}', [ProjectApprovalController::class, 'destroy'])->middleware('permission:portal.approvals.manage');

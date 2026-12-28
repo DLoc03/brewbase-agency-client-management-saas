@@ -641,7 +641,7 @@ export default function ClientsPage() {
                 className="flex cursor-pointer flex-col gap-3 rounded-card bg-card p-5 shadow-soft transition-shadow hover:shadow-soft-lg"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-semibold text-foreground">{client.name}</span>
+                  <span className="font-medium text-foreground">{client.name}</span>
                   <div className="flex shrink-0 items-start gap-1">
                     <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${statusBadgeClass(client.status)}`}>
                       {t(`statuses.${client.status}`)}

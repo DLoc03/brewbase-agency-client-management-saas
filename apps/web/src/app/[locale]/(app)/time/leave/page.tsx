@@ -351,7 +351,7 @@ export default function LeavePage() {
         className="h-9 w-9 shrink-0 text-xs"
       />
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold leading-snug">
+        <span className="block truncate text-sm font-medium leading-snug">
           {member.name}
         </span>
         <span className="block truncate text-xs text-muted-foreground">

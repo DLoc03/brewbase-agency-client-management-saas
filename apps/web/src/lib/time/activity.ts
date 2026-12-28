@@ -1,5 +1,3 @@
-import type { TimeEntry } from "./types";
-
 /** Standard internal-activity keys (Lat 2, BI-102) — mirrors the API catalogue. */
 export const STANDARD_INTERNAL_ACTIVITIES = [
   "sales",
@@ -17,7 +15,10 @@ export const STANDARD_INTERNAL_ACTIVITIES = [
  * name as stored, standard key through i18n (Time.internalActivities.*).
  */
 export function internalActivityLabel(
-  entry: Pick<TimeEntry, "internal_activity_key" | "internal_activity_category">,
+  entry: {
+    internal_activity_key: string | null;
+    internal_activity_category: { name: string } | null;
+  },
   translate: (key: string) => string
 ): string {
   if (entry.internal_activity_category) return entry.internal_activity_category.name;

@@ -453,6 +453,18 @@ function OverviewView({
         count: quality.missing_responded_by_count,
       }),
     );
+  if (quality.legacy_without_history_count > 0)
+    qualityNotes.push(
+      t("approvals.quality.legacyHistory", {
+        count: quality.legacy_without_history_count,
+      }),
+    );
+  if (quality.legacy_without_batch_count > 0)
+    qualityNotes.push(
+      t("approvals.quality.legacyBatch", {
+        count: quality.legacy_without_batch_count,
+      }),
+    );
 
   return (
     <div className="space-y-4">
@@ -521,14 +533,33 @@ function OverviewView({
           }
         />
         <Stat
-          label={t("approvals.metrics.onTime")}
-          value={pct(f.on_time_rate_percent, locale)}
+          label={t("approvals.metrics.onTimeFinal")}
+          value={pct(f.on_time_final_rate_percent, locale)}
           sub={
             <span className="text-xs text-muted-foreground">
               {t("approvals.metrics.onTimeSplit", {
-                onTime: f.on_time_count,
+                onTime: f.on_time_final_count,
                 withDue: f.responded_with_due_count,
               })}
+              {" · "}
+              {t("approvals.metrics.onTimeOriginal")}{" "}
+              {pct(f.on_time_original_rate_percent, locale)} (
+              {t("approvals.metrics.onTimeOriginalSplit", {
+                onTime: f.on_time_original_count,
+                withDue: f.responded_with_original_due_count,
+              })}
+              )
+              {f.extensions_total > 0
+                ? ` · ${t("approvals.metrics.extensions", {
+                    total: f.extensions_total,
+                    count: f.extended_requests_count,
+                  })}`
+                : ""}
+              {f.original_not_measurable_count > 0
+                ? ` · ${t("approvals.metrics.notMeasurable", {
+                    count: f.original_not_measurable_count,
+                  })}`
+                : ""}
             </span>
           }
         />
@@ -608,6 +639,35 @@ function OverviewView({
           ) : null}
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             {t("approvals.repeat.limitNote")}
+          </p>
+          <p className="mt-3 text-sm font-semibold">{t("approvals.repeat.batchTitle")}</p>
+          <p className="mt-1 text-sm tabular-nums">
+            {data.batch_rounds.average_batches_per_approved_object !== null
+              ? t("approvals.repeat.batchAverage", {
+                  value: data.batch_rounds.average_batches_per_approved_object,
+                })
+              : "—"}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("approvals.repeat.approvedObjects", {
+              count: data.batch_rounds.approved_objects_count,
+            })}{" "}
+            ·{" "}
+            {t("approvals.repeat.batchDistribution", {
+              one: data.batch_rounds.distribution.one,
+              two: data.batch_rounds.distribution.two,
+              threePlus: data.batch_rounds.distribution.three_plus,
+            })}
+          </p>
+          {data.batch_rounds.not_measurable_count > 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("approvals.repeat.batchNotMeasurable", {
+                count: data.batch_rounds.not_measurable_count,
+              })}
+            </p>
+          ) : null}
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {t("approvals.repeat.batchNote")}
           </p>
           <p className="mt-3 text-sm font-semibold">{t("approvals.repeat.internalTitle")}</p>
           <p className="mt-1 text-sm tabular-nums">
@@ -780,7 +840,17 @@ function FiguresTable({
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
-                  {pct(row.figures.on_time_rate_percent, locale)}
+                  {pct(row.figures.on_time_final_rate_percent, locale)}
+                  <span className="block text-xs text-muted-foreground">
+                    {t("approvals.columns.onTimeOriginal")}{" "}
+                    {pct(row.figures.on_time_original_rate_percent, locale)}
+                    {row.figures.extensions_total > 0
+                      ? ` · ${t("approvals.metrics.extensions", {
+                          total: row.figures.extensions_total,
+                          count: row.figures.extended_requests_count,
+                        })}`
+                      : ""}
+                  </span>
                 </td>
                 <td className="px-2 py-3 text-right">
                   <ActionMenu items={menu(row)} />
@@ -811,7 +881,11 @@ function FiguresTable({
                     t("approvals.columns.approvalRate"),
                     pct(row.figures.approval_rate_percent, locale),
                   ],
-                  [t("approvals.columns.onTime"), pct(row.figures.on_time_rate_percent, locale)],
+                  [t("approvals.columns.onTime"), pct(row.figures.on_time_final_rate_percent, locale)],
+                  [
+                    t("approvals.columns.onTimeOriginal"),
+                    pct(row.figures.on_time_original_rate_percent, locale),
+                  ],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="min-w-0">
@@ -900,7 +974,17 @@ function TrendView({
                   {pct(bucket.approval_rate_percent, locale)}
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
-                  {pct(bucket.on_time_rate_percent, locale)}
+                  {pct(bucket.on_time_final_rate_percent, locale)}
+                  <span className="block text-xs text-muted-foreground">
+                    {t("approvals.columns.onTimeOriginal")}{" "}
+                    {pct(bucket.on_time_original_rate_percent, locale)}
+                    {bucket.extensions_total > 0
+                      ? ` · ${t("approvals.metrics.extensions", {
+                          total: bucket.extensions_total,
+                          count: bucket.extended_requests_count,
+                        })}`
+                      : ""}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -926,7 +1010,11 @@ function TrendView({
                     t("approvals.columns.approvalRate"),
                     pct(bucket.approval_rate_percent, locale),
                   ],
-                  [t("approvals.columns.onTime"), pct(bucket.on_time_rate_percent, locale)],
+                  [t("approvals.columns.onTime"), pct(bucket.on_time_final_rate_percent, locale)],
+                  [
+                    t("approvals.columns.onTimeOriginal"),
+                    pct(bucket.on_time_original_rate_percent, locale),
+                  ],
                 ] as const
               ).map(([label, value]) => (
                 <div key={label} className="min-w-0">

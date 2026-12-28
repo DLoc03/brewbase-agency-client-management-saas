@@ -25,6 +25,35 @@ class ApprovalRequestResource extends JsonResource
             'description' => $this->description,
             'status' => $this->status,
             'due_date' => $this->due_date?->toDateString(),
+            // Lat 5 (BI-105): original deadline + history. Legacy
+            // rows (history_tracked false) keep original_due_date
+            // null and an empty history — unknown, never invented.
+            'original_due_date' => $this->original_due_date?->toDateString(),
+            'history_tracked' => $this->historyTracked(),
+            'extension_count' => $this->whenLoaded(
+                'dueDateChanges', fn () => $this->extensionCount()
+            ),
+            'due_date_changes' => $this->whenLoaded('dueDateChanges', fn () => $this->dueDateChanges
+                ->map(fn ($change) => [
+                    'id' => $change->id,
+                    'old_due_date' => $change->old_due_date?->toDateString(),
+                    'new_due_date' => $change->new_due_date?->toDateString(),
+                    'reason' => $change->reason,
+                    'is_extension' => $change->isExtension(),
+                    'changed_by' => $change->relationLoaded('changer') && $change->changer
+                        ? ['id' => $change->changer->id, 'name' => $change->changer->name]
+                        : null,
+                    'created_at' => $change->created_at?->toISOString(),
+                ])->values()->all()),
+            'delivery_batch' => $this->whenLoaded('deliveryBatch', fn () => $this->deliveryBatch ? [
+                'id' => $this->deliveryBatch->id,
+                'title' => $this->deliveryBatch->title,
+                'status' => $this->deliveryBatch->status(),
+                'requests_count' => $this->deliveryBatch->relationLoaded('approvalRequests')
+                    ? $this->deliveryBatch->approvalRequests->count()
+                    : null,
+                'created_at' => $this->deliveryBatch->created_at?->toISOString(),
+            ] : null),
             // Derived at read time in the agency timezone (AP-2).
             'is_overdue' => $this->isOverdue(),
             'response_comment' => $this->response_comment,

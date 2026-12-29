@@ -123,3 +123,11 @@ Approved by the project owner on 2026-11-22 (DEC-016). This contract is the sing
 - Progress % matches the data (including a 0-task project → 0%); timeline ordering by date.
 - Soft-deleting a project cascades to tasks/milestones; marking a task done sets `completed_at`.
 - Portal: a client sees only their own projects and never internal comments; internal/app tokens cannot use portal endpoints and vice versa (as in BE-003).
+
+## 8. Scope changes on a project (Khoi B, DEC-048, FIX-097)
+
+- `scope_changes` records live on the project, optionally linked to an approval request (`approval_request_id`) or to the record they re-propose (`supersedes_id`). Origin is `client` or `agency`. Hour, budget and deadline deltas are nullable: null means that aspect does not change, 0 means confirmed no change, negative values narrow the scope. A new due date may be recorded instead of a day delta.
+- Only `agreed` records count into official totals. `draft` and `pending_client` totals are reported apart as proposed; `rejected` and `cancelled` are terminal. An aspect with no recorded delta reports a null total, never an invented zero.
+- Scope changes never rewrite `budget`, `estimated_minutes` or `due_date`. The list payload carries reconciliation totals: original estimate (first value in the estimate history, else the current estimate, else null) + agreed delta = reconciled, compared with the current estimate (`reconciles` false flags drift for a manual fix); current budget beside agreed/proposed budget adjustments (no budget history is kept); current due date beside agreed/proposed day deltas.
+- A completed or cancelled project accepts no new scope changes (`SCOPE_CHANGE_PROJECT_CLOSED`); moving a project to completed/cancelled auto-cancels open draft/pending proposals with a `project_closed` history note and audit, while agreed records stand.
+- History (`scope_change_history`) is append-only and records creation, draft edits (old/new per field), sending, agreement (Portal/off-Portal/internal), rejection and cancellation with actor and note. No invoice, task or deadline is created automatically, and confirmation is a business agreement, not an e-signature.

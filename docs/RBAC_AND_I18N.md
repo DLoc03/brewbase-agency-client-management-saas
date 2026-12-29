@@ -81,3 +81,9 @@ i18n là loại việc **làm ngay từ đầu thì rẻ, vá về sau thì đ�
 
 ## 2.3. Việc chưa cần quyết bây giờ
 Thêm ngôn ngữ thứ ba (Phase 2+, kiến trúc ở trên đã sẵn sàng — chỉ thêm 1 file dịch), dịch giao diện Super Admin (làm sau cùng, ưu tiên thấp), và RTL (tiếng Ả Rập…) — ngoài định hướng, không làm.
+
+## Scope-change permissions (Khoi B, DEC-048, FIX-097)
+
+- `scope_changes.manage`: Owner, Admin, Project Manager, Sales Manager — classify revision rounds, create/edit/send/cancel scope-change drafts and pending proposals.
+- `scope_changes.confirm`: Owner, Admin — revise a classification (reason mandatory), record off-Portal client confirmation (source mandatory), mark internal agreement, cancel an agreed scope change (reason mandatory).
+- Accountant reads scope-change and reconciliation figures without operating; Team Member reads their projects without classifying or creating; budget deltas are cut at the API without the finance gate (`projects.finance.view`).

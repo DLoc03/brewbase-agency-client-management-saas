@@ -106,6 +106,12 @@ export function buildNotificationContent(
         approval: String((n.data || {}).approval_title ?? ""),
         decision: String((n.data || {}).decision ?? ""),
       });
+    case "portal.scope_change_response":
+      return t("types.portal_scope_change_response", {
+        actor: String((n.data || {}).actor_name ?? ""),
+        project: String((n.data || {}).project_name ?? ""),
+        title: String((n.data || {}).scope_change_title ?? ""),
+      });
     default:
       return n.type;
   }

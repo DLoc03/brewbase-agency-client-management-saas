@@ -34,6 +34,7 @@ use App\Http\Controllers\Api\PlatformOverviewController;
 use App\Http\Controllers\Api\PlatformUserController;
 use App\Http\Controllers\Api\PortalAgencyLogoController;
 use App\Http\Controllers\Api\PortalApprovalController;
+use App\Http\Controllers\Api\PortalScopeChangeController;
 use App\Http\Controllers\Api\PortalAuthController;
 use App\Http\Controllers\Api\PortalCommentController;
 use App\Http\Controllers\Api\PortalDashboardController;
@@ -50,6 +51,8 @@ use App\Http\Controllers\Api\ProjectHistoryController;
 use App\Http\Controllers\Api\ProjectMemberController;
 use App\Http\Controllers\Api\ProjectPortalCommentController;
 use App\Http\Controllers\Api\ProjectProfitabilityController;
+use App\Http\Controllers\Api\ProjectScopeChangeController;
+use App\Http\Controllers\Api\RevisionClassificationController;
 use App\Http\Controllers\Api\ProjectTeamController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
@@ -321,6 +324,23 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'ability:app', 'tenant'])->grou
     Route::delete('/projects/{project}/approvals/{approvalId}', [ProjectApprovalController::class, 'destroy'])->middleware('permission:portal.approvals.manage');
     // AP-5 acceptance-record PDF (DEC-042): responded requests only.
     Route::get('/projects/{project}/approvals/{approvalId}/record.pdf', [ProjectApprovalController::class, 'record'])->middleware('permission:projects.view');
+
+    // Khoi B (FIX-097, DEC-048): revision-reason classification +
+    // scope changes. Reading follows project visibility; writing
+    // follows scope_changes.manage, confirming scope_changes.confirm
+    // (checked in-controller where the state decides which applies).
+    Route::get('/approvals/unclassified', [RevisionClassificationController::class, 'unclassified'])->middleware('permission:projects.view');
+    Route::get('/projects/{project}/approvals/{approvalId}/classification', [RevisionClassificationController::class, 'show'])->middleware('permission:projects.view');
+    Route::get('/projects/{project}/approvals/{approvalId}/classification-history', [RevisionClassificationController::class, 'history'])->middleware('permission:projects.view');
+    Route::post('/projects/{project}/approvals/{approvalId}/classification', [RevisionClassificationController::class, 'store'])->middleware('permission:scope_changes.manage');
+    Route::get('/projects/{project}/scope-changes', [ProjectScopeChangeController::class, 'index'])->middleware('permission:projects.view');
+    Route::post('/projects/{project}/scope-changes', [ProjectScopeChangeController::class, 'store'])->middleware('permission:scope_changes.manage');
+    Route::get('/projects/{project}/scope-changes/{scopeChangeId}', [ProjectScopeChangeController::class, 'show'])->middleware('permission:projects.view');
+    Route::patch('/projects/{project}/scope-changes/{scopeChangeId}', [ProjectScopeChangeController::class, 'update'])->middleware('permission:scope_changes.manage');
+    Route::post('/projects/{project}/scope-changes/{scopeChangeId}/send', [ProjectScopeChangeController::class, 'send'])->middleware('permission:scope_changes.manage');
+    Route::post('/projects/{project}/scope-changes/{scopeChangeId}/cancel', [ProjectScopeChangeController::class, 'cancel'])->middleware('permission:scope_changes.manage');
+    Route::post('/projects/{project}/scope-changes/{scopeChangeId}/agree-internal', [ProjectScopeChangeController::class, 'agreeInternal'])->middleware('permission:scope_changes.confirm');
+    Route::post('/projects/{project}/scope-changes/{scopeChangeId}/agree-off-portal', [ProjectScopeChangeController::class, 'agreeOffPortal'])->middleware('permission:scope_changes.confirm');
 
     Route::get('/projects/{project}/history', [ProjectHistoryController::class, 'show'])->middleware('permission:projects.view');
     // Team & Resource module (docs/TEAM_CONTRACT.md, DEC-017).
@@ -613,6 +633,11 @@ Route::prefix('v1/portal')->middleware(['auth:sanctum', 'ability:portal', 'tenan
     Route::get('/projects/{projectId}/delivery-batches', [PortalApprovalController::class, 'batches']);
     Route::post('/projects/{projectId}/approvals/{approvalId}/respond', [PortalApprovalController::class, 'respond']);
     Route::get('/projects/{projectId}/approvals/{approvalId}/record.pdf', [PortalApprovalController::class, 'record']);
+
+    // Khoi B (FIX-097): scope changes sent to the client —
+    // confirm/reject with the atomic first-response claim.
+    Route::get('/projects/{projectId}/scope-changes', [PortalScopeChangeController::class, 'index']);
+    Route::post('/projects/{projectId}/scope-changes/{scopeChangeId}/respond', [PortalScopeChangeController::class, 'respond']);
 
     Route::get('/projects/{projectId}/history', [PortalHistoryController::class, 'show']);
 });

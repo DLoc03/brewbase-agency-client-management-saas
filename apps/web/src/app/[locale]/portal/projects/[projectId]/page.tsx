@@ -41,6 +41,7 @@ import {
   type ApprovalListQuery,
 } from "@/lib/projects/approvals";
 import { ApprovalList } from "@/components/projects/ApprovalList";
+import { PortalScopeChanges } from "@/components/portal/PortalScopeChanges";
 import { HelpHint } from "@/components/ui/HelpHint";
 
 /**
@@ -65,8 +66,10 @@ import { HelpHint } from "@/components/ui/HelpHint";
  * / paid); the project payload itself carries no finance block.
  */
 
-type Tab = "overview" | "deliverables" | "approvals" | "files" | "history";
-const TAB_VALUES: Tab[] = ["overview", "deliverables", "approvals", "files", "history"];
+// Khoi B (FIX-097): scope-change confirmation tab; the request
+// email deep-links here with ?tab=scope-changes.
+type Tab = "overview" | "deliverables" | "approvals" | "scope-changes" | "files" | "history";
+const TAB_VALUES: Tab[] = ["overview", "deliverables", "approvals", "scope-changes", "files", "history"];
 
 function fileIcon(name: string, mime: string): string {
   const n = name.toLowerCase();
@@ -278,11 +281,35 @@ function ProjectDetail({ projectId }: { projectId: string }) {
   const [approvalFieldErrors, setApprovalFieldErrors] = useState<Record<number, string>>({});
   const [approvalFormErrors, setApprovalFormErrors] = useState<Record<number, string>>({});
   const [history, setHistory] = useState<HistoryEvent[]>([]);
+  const [scopePending, setScopePending] = useState(0);
   const [invoices, setInvoices] = useState<PortalInvoiceLite[] | null>(null);
 
   useEffect(() => {
     if (!isLoading && !session) router.replace("/portal/login");
   }, [isLoading, session, router]);
+
+  // Khoi B: scope-change tab badge (proposals awaiting decision).
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/portal/projects/${projectId}/scope-changes`, {
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) return;
+        const body = await res.json().catch(() => null);
+        if (!cancelled && typeof body?.data?.pending_count === "number") {
+          setScopePending(body.data.pending_count);
+        }
+      } catch {
+        // Badge only; the tab itself reports load errors.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session, projectId]);
 
   useEffect(() => {
     if (!session) return;
@@ -601,6 +628,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
     { id: "overview", label: tNav("overview") },
     { id: "deliverables", label: td("deliverablesTab") },
     { id: "approvals", label: t("approvals"), badge: pendingApprovals.length },
+    { id: "scope-changes", label: t("scopeChanges.tab"), badge: scopePending },
     { id: "files", label: t("files") },
     { id: "history", label: t("history") },
   ];
@@ -1078,6 +1106,17 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                     ))}
                   </ul>
                 )}
+              </PortalCard>
+            )}
+
+            {tab === "scope-changes" && (
+              <PortalCard className="p-5 sm:p-6">
+                <PortalScopeChanges
+                  projectId={projectId}
+                  currency="USD"
+                  brand="var(--brand)"
+                  onPendingChange={setScopePending}
+                />
               </PortalCard>
             )}
 

@@ -453,6 +453,20 @@ export type ApprovalFigures = {
   extended_requests_count: number;
   extensions_max: number;
   missing_responded_at_count: number;
+  /** Khoi B (FIX-097): revision rounds by primary reason. Primary
+   *  shares use classified rounds as the denominator; the
+   *  unclassified share uses all revision rounds. Attached counts
+   *  include secondary reasons and may exceed the round total. */
+  revision_classified_count: number;
+  revision_unclassified_count: number;
+  revision_unclassified_percent: number | null;
+  revision_reclassified_count: number;
+  revision_reasons: Array<{
+    reason_code: "client_change" | "agency_error" | "scope_addition" | "other";
+    primary_count: number;
+    primary_percent_of_classified: number | null;
+    attached_count: number;
+  }>;
 };
 
 export type ApprovalPending = {
@@ -531,6 +545,10 @@ export type ApprovalSummary = {
     missing_responded_by_count: number;
     legacy_without_history_count: number;
     legacy_without_batch_count: number;
+    /** Khoi B data quality: unclassified + revised classifications. */
+    unclassified_revisions_count: number;
+    unclassified_revisions_percent: number | null;
+    reclassified_revisions_count: number;
   };
 };
 
@@ -604,6 +622,11 @@ export type ApprovalDrillRow = {
   age_days: number;
   reminder_due_sent_at: string | null;
   reminder_overdue_sent_at: string | null;
+  /** Khoi B: staff-only classification; null = unclassified. */
+  classification: {
+    primary_reason: string;
+    reasons: Array<{ reason_code: string; is_primary: boolean; note: string | null }>;
+  } | null;
 };
 
 export type ApprovalDrill = {

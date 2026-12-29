@@ -79,7 +79,17 @@ unlinked billable time or pass-through expenses, and the invoice
 and profitability screens warn with the amounts. No link is ever
 inferred from a hand-written line.
 
+## Scope-change and revision-reason definitions (Khoi B, DEC-048, 2026-12-29)
+
+- **Revision round by primary reason**: a `changes_requested` approval in the cohort, counted once under its primary classification reason. Denominator for a reason share is classified rounds only.
+- **Attached count**: rounds carrying a reason as primary or secondary; may exceed the round total and is never a share denominator.
+- **Unclassified share**: unclassified revision rounds over all revision rounds; a data-quality figure. Legacy rounds stay unclassified until staff classify them.
+- **Scope-change agreed total**: sum of deltas over `agreed` scope changes only. Draft + pending deltas form the proposed total, reported apart. A null delta means the aspect does not change; an aspect with no recorded delta totals null, not zero.
+- **Hours reconciliation**: original estimate (first estimate-history value, else current estimate) + agreed hour delta, compared with the current estimate. Scope changes never rewrite the estimate, budget or due date.
+
 ## Change log
+
+- 2026-12-29 (FIX-097, DEC-048): revision rounds by primary reason, attached counts, unclassified share, scope-change agreed/proposed totals and hours reconciliation defined.
 
 - 2026-12-25 (DEC-045, Lat 5 / BI-105): approval on-time split
   original vs final deadline with extension counts, and revision

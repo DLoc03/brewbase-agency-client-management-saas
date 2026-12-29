@@ -74,6 +74,7 @@
         "action": "Needs action",
         "pending": "Pending",
         "changesRequested": "Changes requested",
+        "unclassified": "Unclassified",
         "approved": "Approved"
       },
       "searchPlaceholder": "Search by request name…",
@@ -694,6 +695,38 @@
       "placeholders": {
         "name": "Jane Smith"
       }
+    },
+    "scopeChanges": {
+      "tab": "Scope changes",
+      "title": "Scope changes",
+      "description": "Changes to the agreed work, hours, deadline or budget that the agency is asking you to confirm.",
+      "empty": "No scope changes have been sent to you.",
+      "pendingBadge": "{count} waiting for your decision",
+      "statuses": {
+        "pending_client": "Waiting for your decision",
+        "agreed": "Agreed",
+        "rejected": "Rejected",
+        "cancelled": "Cancelled"
+      },
+      "agreementKinds": {
+        "portal": "Confirmed by you on the Portal",
+        "off_portal": "Confirmed outside the Portal"
+      },
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "notePlaceholder": "Note (required when rejecting)…",
+      "impact": {
+        "hours": "Hours {value}",
+        "budget": "Budget {value}",
+        "dueDays": "Deadline {value}",
+        "newDue": "New deadline {date}",
+        "noImpact": "No hours, budget or deadline change"
+      },
+      "errors": {
+        "noteRequired": "Please add a note so the agency knows why.",
+        "alreadyResponded": "This scope change has already been responded to.",
+        "generic": "Something went wrong. Please try again."
+      }
     }
   },
   "Projects": {
@@ -952,6 +985,150 @@
       "historyNotMeasurable": "Sent before deadline history existed — original deadline not measurable.",
       "dueReason": "Reason for the change (optional)",
       "dueReasonPlaceholder": "e.g. client asked for more time"
+    },
+    "scopeChanges": {
+      "title": "Scope changes",
+      "description": "Work, hours, deadline or budget beyond what was agreed. Only agreed changes count into the official figures; drafts and proposals waiting on the client stay apart.",
+      "empty": "No scope changes yet.",
+      "create": "New scope change",
+      "edit": "Edit draft",
+      "save": "Save draft",
+      "cancel": "Cancel",
+      "send": "Send to client",
+      "cancelChange": "Cancel",
+      "agreeInternal": "Mark agreed internally",
+      "agreeOffPortal": "Record client confirmation",
+      "history": "History",
+      "statuses": {
+        "draft": "Draft",
+        "pending_client": "Waiting for client",
+        "agreed": "Agreed",
+        "rejected": "Client rejected",
+        "cancelled": "Cancelled"
+      },
+      "agreementKinds": {
+        "portal": "Confirmed on Portal",
+        "off_portal": "Confirmed outside Portal",
+        "internal": "Agreed internally"
+      },
+      "origins": {
+        "client": "Client proposed",
+        "agency": "Agency proposed"
+      },
+      "fields": {
+        "title": "Title",
+        "titlePlaceholder": "e.g. Add a landing page",
+        "description": "What changes",
+        "descriptionPlaceholder": "Describe the added or removed work…",
+        "origin": "Proposed by",
+        "reason": "Reason",
+        "reasonPlaceholder": "Why is this change needed?",
+        "internalNote": "Internal note (never shown to the client)",
+        "internalNotePlaceholder": "Internal only…",
+        "hoursDelta": "Hours change",
+        "hoursDeltaPlaceholder": "e.g. 2 or -0.5 — empty means unchanged",
+        "budgetDelta": "Budget change",
+        "budgetDeltaPlaceholder": "e.g. 2000 or -500 — empty means unchanged",
+        "dueDeltaDays": "Deadline change (days)",
+        "dueDeltaDaysPlaceholder": "e.g. 5 or -2 — empty means unchanged",
+        "newDueDate": "Or new deadline",
+        "approval": "Linked approval request",
+        "approvalNone": "Not linked to an approval",
+        "deltaHint": "Leave a field empty when that aspect does not change. Enter 0 to record a confirmed no-change. Negative values narrow the scope.",
+        "cancelNote": "Cancellation reason",
+        "cancelNotePlaceholder": "Why is this being cancelled?",
+        "confirmationSource": "Confirmation source",
+        "confirmationSourcePlaceholder": "e.g. Client email on 29/12, meeting minutes…",
+        "internalNoteAction": "Note (optional)"
+      },
+      "impact": {
+        "hours": "Hours {value}",
+        "budget": "Budget {value}",
+        "dueDays": "Deadline {value}",
+        "newDue": "New deadline {date}",
+        "noImpact": "No hours, budget or deadline change recorded"
+      },
+      "meta": {
+        "proposedBy": "Proposed by {name}",
+        "respondedBy": "{name} responded",
+        "linkedApproval": "Linked approval: {title}",
+        "supersedes": "Re-proposal of an earlier record",
+        "rejectionNote": "Client note: {note}",
+        "confirmationSource": "Source: {source}"
+      },
+      "totals": {
+        "hoursTitle": "Hours & scope reconciliation",
+        "original": "Original estimate",
+        "agreedDelta": "Agreed change",
+        "proposedDelta": "Proposed (draft + waiting)",
+        "current": "Current estimate",
+        "reconciled": "Original + agreed",
+        "reconcileWarning": "Original + agreed does not match the current estimate. Update the project estimate by hand if the agreed change should move it — scope changes never rewrite it automatically.",
+        "budgetTitle": "Budget reconciliation",
+        "currentBudget": "Current budget",
+        "agreedBudgetDelta": "Agreed adjustment",
+        "proposedBudgetDelta": "Proposed adjustment",
+        "budgetNote": "The budget field has no history, so the current budget is shown as-is with the agreed adjustment beside it for reconciliation.",
+        "pendingTitle": "Waiting for the client",
+        "pendingEmpty": "Nothing is waiting for client confirmation.",
+        "notRecorded": "Not recorded"
+      },
+      "historyActions": {
+        "created": "Created",
+        "updated": "Draft edited",
+        "sent": "Sent to client",
+        "agreed": "Client confirmed on Portal",
+        "agreed_internal": "Agreed internally",
+        "agreed_off_portal": "Client confirmation recorded",
+        "rejected": "Client rejected",
+        "cancelled": "Cancelled"
+      },
+      "projectClosedNote": "Closed automatically because the project was completed or cancelled.",
+      "errors": {
+        "generic": "Something went wrong. Please try again.",
+        "titleRequired": "Give the scope change a title.",
+        "hoursInvalid": "Enter hours as a number, e.g. 2 or -0.5.",
+        "budgetInvalid": "Enter the budget change as a number.",
+        "dueDaysInvalid": "Enter whole days, e.g. 5 or -2.",
+        "cancelNoteRequired": "A reason is required when cancelling an agreed scope change.",
+        "sourceRequired": "Record where the client confirmed (email, meeting…).",
+        "invalidTransition": "This scope change cannot move to that state from its current state.",
+        "projectClosed": "A completed or cancelled project cannot take new scope changes.",
+        "forbidden": "You do not have permission for this action."
+      }
+    },
+    "revisionReasons": {
+      "title": "Revision reason",
+      "unclassified": "Unclassified",
+      "queueHint": "Sent back by the client and not yet classified — classify so BI-3 can tell client changes from agency errors.",
+      "classify": "Classify",
+      "reclassify": "Revise classification",
+      "save": "Save classification",
+      "cancel": "Cancel",
+      "primary": "Primary reason",
+      "attached": "Also attached",
+      "notePlaceholder": "Note (optional)",
+      "otherNotePlaceholder": "Explain the other reason…",
+      "changeReason": "Reason for revising",
+      "changeReasonPlaceholder": "Why is the classification changing?",
+      "classifiedBy": "Classified by {name}",
+      "history": "Classification history",
+      "historyEmpty": "No classification yet.",
+      "reasons": {
+        "client_change": "Client changed the request",
+        "agency_error": "Agency error",
+        "scope_addition": "Scope addition",
+        "other": "Other reason"
+      },
+      "errors": {
+        "generic": "Something went wrong. Please try again.",
+        "noReason": "Pick at least one reason.",
+        "primaryRequired": "Mark exactly one primary reason.",
+        "otherNoteRequired": "A note is required for the other reason.",
+        "changeReasonRequired": "A reason is required when revising a classification.",
+        "notClassifiable": "Only a request the client sent back for changes can be classified.",
+        "forbidden": "You do not have permission for this action."
+      }
     }
   },
   "Leads": {
@@ -1509,7 +1686,8 @@
       "reminder_approval_overdue": "Approval \"{approval}\" on project {project} is overdue",
       "portal_comment": "{actor} commented on project {project}",
       "portal_file_comment": "{actor} commented on file {file} (version v{version}) in project {project}",
-      "portal_approval_response": "{actor} responded to approval \"{approval}\" on project {project}"
+      "portal_approval_response": "{actor} responded to approval \"{approval}\" on project {project}",
+      "portal_scope_change_response": "{actor} responded to scope change \"{title}\" on project {project}"
     }
   },
   "Analytics": {
@@ -1916,6 +2094,17 @@
         "text": "Text hand-over"
       },
       "contextNote": "Response time includes the client's own internal approval process; read it with object type and repeat requests, never as a client ranking.",
+      "reasons": {
+        "title": "Revision rounds by reason",
+        "note": "Counted by primary reason, so the reasons sum to the classified rounds. Attached counts include secondary reasons. Unclassified rounds (older data included) stay out of every reason rate; their share is a data-quality figure.",
+        "classified": "{classified} classified · {unclassified} unclassified ({percent} of {total} rounds)",
+        "primaryShare": "{count} primary · {percent} of classified",
+        "attached": "{count} attached",
+        "unclassified": "Unclassified",
+        "reclassified": "{count} classification(s) later revised",
+        "empty": "No revision rounds in this period."
+      },
+
       "byObjectTitle": "By object type",
       "repeat": {
         "title": "Requests on the same object before approval",

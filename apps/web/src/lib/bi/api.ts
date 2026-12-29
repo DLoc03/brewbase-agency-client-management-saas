@@ -349,6 +349,8 @@ export type ApprovalDrillParams = ApprovalParams & {
     | "long_wait_no_due"
     | "no_due_date";
   object_type?: "file" | "milestone" | "text";
+  /** Khoi B: drill into revision rounds by primary reason. */
+  reason?: "client_change" | "agency_error" | "scope_addition" | "other" | "unclassified";
   page?: number;
   per_page?: number;
 };

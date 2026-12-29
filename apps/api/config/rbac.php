@@ -111,6 +111,15 @@ return [
         // Client Portal & Collaboration module (docs/PORTAL_CONTRACT.md, DEC-028 Q10).
         'portal.files.manage',
         'portal.approvals.manage',
+        // Khoi B scope changes + revision reasons (FIX-097,
+        // DEC-048): manage = classify first time, create/edit
+        // drafts, send to the client, cancel proposals (Owner,
+        // Admin, PM, Sales Manager — Sales keeps the client
+        // relationship, so Sales classifies too). confirm =
+        // revise a classification, cancel an agreed change,
+        // record off-Portal / internal agreement (Owner, Admin).
+        'scope_changes.manage',
+        'scope_changes.confirm',
     ],
 
     'roles' => [
@@ -179,6 +188,9 @@ return [
             // DEC-028 Q10: Admin manages the Portal surfaces too.
             'portal.files.manage',
             'portal.approvals.manage',
+            // DEC-048: Admin manages and confirms scope changes.
+            'scope_changes.manage',
+            'scope_changes.confirm',
         ],
         Role::SALES_MANAGER => [
             'workspace.view',
@@ -206,6 +218,9 @@ return [
             'invoices.view',
             'invoices.pdf',
             'projects.finance.view',
+            // DEC-048: Sales classifies revision reasons and
+            // proposes scope changes; confirming stays Owner/Admin.
+            'scope_changes.manage',
         ],
         Role::PROJECT_MANAGER => [
             'workspace.view', 'clients.view', 'leads.view',
@@ -236,6 +251,9 @@ return [
             // DEC-028 Q10: PM runs the client-facing Portal surfaces.
             'portal.files.manage',
             'portal.approvals.manage',
+            // DEC-048: PM classifies and proposes scope changes;
+            // money stays cut (no projects.finance.view).
+            'scope_changes.manage',
         ],
         // DEC-009.3: Team Members hold no clients.* permission in the MVP.
         // DEC-014: and no leads.* permission either.

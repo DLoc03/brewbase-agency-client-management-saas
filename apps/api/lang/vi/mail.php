@@ -20,6 +20,13 @@ return [
             'body' => 'Yêu cầu duyệt ":title" trong dự án :project đã quá hạn từ :due_date và vẫn đang chờ quyết định của bạn. Bạn xem và phản hồi trên Cổng khách hàng để :agency tiếp tục công việc nhé.',
         ],
     ],
+    'scope_change_request' => [
+        'greeting' => 'Chào :name,',
+        'subject' => 'Thay đổi phạm vi cần xác nhận: :title',
+        'body' => ':agency đang đề nghị bạn xác nhận một thay đổi phạm vi, ":title", trong dự án :project. Bạn xem chi tiết và xác nhận hoặc từ chối trên Cổng khách hàng giúp nhé.',
+        'action' => 'Xem trên Cổng khách hàng',
+        'signoff' => 'trên Brewbase',
+    ],
     'file_comment' => [
         'greeting' => 'Chào :name,',
         'subject' => 'Bình luận mới trên :file',

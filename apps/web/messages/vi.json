@@ -74,6 +74,7 @@
         "action": "Cần xử lý",
         "pending": "Chờ duyệt",
         "changesRequested": "Yêu cầu chỉnh sửa",
+        "unclassified": "Chưa phân loại",
         "approved": "Đã duyệt"
       },
       "searchPlaceholder": "Tìm theo tên yêu cầu…",
@@ -694,6 +695,38 @@
       "placeholders": {
         "name": "Nguyễn Văn An"
       }
+    },
+    "scopeChanges": {
+      "tab": "Thay đổi phạm vi",
+      "title": "Thay đổi phạm vi",
+      "description": "Các thay đổi về công việc, giờ, hạn hoặc ngân sách đã thống nhất mà Agency đề nghị bạn xác nhận.",
+      "empty": "Chưa có thay đổi phạm vi nào được gửi tới bạn.",
+      "pendingBadge": "{count} đang chờ bạn quyết định",
+      "statuses": {
+        "pending_client": "Đang chờ bạn quyết định",
+        "agreed": "Đã thống nhất",
+        "rejected": "Đã từ chối",
+        "cancelled": "Đã huỷ"
+      },
+      "agreementKinds": {
+        "portal": "Bạn đã xác nhận trên Portal",
+        "off_portal": "Đã xác nhận ngoài Portal"
+      },
+      "confirm": "Xác nhận",
+      "reject": "Từ chối",
+      "notePlaceholder": "Ghi chú (bắt buộc khi từ chối)…",
+      "impact": {
+        "hours": "Giờ {value}",
+        "budget": "Ngân sách {value}",
+        "dueDays": "Hạn {value}",
+        "newDue": "Hạn mới {date}",
+        "noImpact": "Không thay đổi giờ, ngân sách hay hạn"
+      },
+      "errors": {
+        "noteRequired": "Hãy ghi chú để Agency biết lý do.",
+        "alreadyResponded": "Thay đổi phạm vi này đã được phản hồi rồi.",
+        "generic": "Có lỗi xảy ra. Vui lòng thử lại."
+      }
     }
   },
   "Projects": {
@@ -952,6 +985,150 @@
       "historyNotMeasurable": "Gửi trước khi có lịch sử hạn — hạn gốc chưa đo được.",
       "dueReason": "Lý do đổi hạn (không bắt buộc)",
       "dueReasonPlaceholder": "vd: khách xin thêm thời gian"
+    },
+    "scopeChanges": {
+      "title": "Thay đổi phạm vi",
+      "description": "Công việc, giờ, hạn hoặc ngân sách ngoài nội dung đã thống nhất. Chỉ bản đã thống nhất mới cộng vào số chính thức; nháp và đề xuất đang chờ khách hiện riêng.",
+      "empty": "Chưa có thay đổi phạm vi nào.",
+      "create": "Tạo thay đổi phạm vi",
+      "edit": "Sửa nháp",
+      "save": "Lưu nháp",
+      "cancel": "Huỷ",
+      "send": "Gửi khách xác nhận",
+      "cancelChange": "Huỷ",
+      "agreeInternal": "Đánh dấu đã thống nhất nội bộ",
+      "agreeOffPortal": "Ghi nhận khách đã xác nhận",
+      "history": "Lịch sử",
+      "statuses": {
+        "draft": "Nháp",
+        "pending_client": "Chờ khách xác nhận",
+        "agreed": "Đã thống nhất",
+        "rejected": "Khách từ chối",
+        "cancelled": "Đã huỷ"
+      },
+      "agreementKinds": {
+        "portal": "Khách xác nhận trên Portal",
+        "off_portal": "Xác nhận ngoài Portal",
+        "internal": "Đã thống nhất nội bộ"
+      },
+      "origins": {
+        "client": "Khách đề xuất",
+        "agency": "Agency đề xuất"
+      },
+      "fields": {
+        "title": "Tiêu đề",
+        "titlePlaceholder": "Ví dụ: Thêm một landing page",
+        "description": "Nội dung thay đổi",
+        "descriptionPlaceholder": "Mô tả phần việc thêm hoặc bớt…",
+        "origin": "Nguồn đề xuất",
+        "reason": "Lý do",
+        "reasonPlaceholder": "Vì sao cần thay đổi này?",
+        "internalNote": "Ghi chú nội bộ (khách không thấy)",
+        "internalNotePlaceholder": "Chỉ nội bộ…",
+        "hoursDelta": "Thay đổi giờ (giờ)",
+        "hoursDeltaPlaceholder": "Ví dụ: 2 hoặc -0,5 — trống là không đổi",
+        "budgetDelta": "Thay đổi ngân sách",
+        "budgetDeltaPlaceholder": "Ví dụ: 2000 hoặc -500 — trống là không đổi",
+        "dueDeltaDays": "Thay đổi hạn (ngày)",
+        "dueDeltaDaysPlaceholder": "Ví dụ: 5 hoặc -2 — trống là không đổi",
+        "newDueDate": "Hoặc hạn mới",
+        "approval": "Yêu cầu phê duyệt liên quan",
+        "approvalNone": "Không gắn yêu cầu phê duyệt",
+        "deltaHint": "Để trống hạng mục không thay đổi. Nhập 0 khi đã xác nhận không phát sinh. Số âm là thu hẹp phạm vi.",
+        "cancelNote": "Lý do huỷ",
+        "cancelNotePlaceholder": "Vì sao huỷ bản này?",
+        "confirmationSource": "Nguồn xác nhận",
+        "confirmationSourcePlaceholder": "Ví dụ: Email khách ngày 29/12, biên bản họp…",
+        "internalNoteAction": "Ghi chú (không bắt buộc)"
+      },
+      "impact": {
+        "hours": "Giờ {value}",
+        "budget": "Ngân sách {value}",
+        "dueDays": "Hạn {value}",
+        "newDue": "Hạn mới {date}",
+        "noImpact": "Chưa ghi thay đổi giờ, ngân sách hay hạn"
+      },
+      "meta": {
+        "proposedBy": "Người đề xuất {name}",
+        "respondedBy": "{name} đã phản hồi",
+        "linkedApproval": "Phê duyệt liên quan: {title}",
+        "supersedes": "Đề xuất lại từ bản trước",
+        "rejectionNote": "Ghi chú của khách: {note}",
+        "confirmationSource": "Nguồn: {source}"
+      },
+      "totals": {
+        "hoursTitle": "Đối chiếu giờ & phạm vi",
+        "original": "Giờ dự kiến gốc",
+        "agreedDelta": "Phát sinh đã thống nhất",
+        "proposedDelta": "Đề xuất (nháp + đang chờ)",
+        "current": "Giờ dự kiến hiện hành",
+        "reconciled": "Gốc + đã thống nhất",
+        "reconcileWarning": "Gốc + đã thống nhất chưa khớp giờ dự kiến hiện hành. Nếu thay đổi đã thống nhất cần cập nhật giờ dự kiến, hãy sửa tay trường giờ dự kiến — thay đổi phạm vi không tự sửa trường này.",
+        "budgetTitle": "Đối chiếu ngân sách",
+        "currentBudget": "Ngân sách hiện hành",
+        "agreedBudgetDelta": "Điều chỉnh đã thống nhất",
+        "proposedBudgetDelta": "Điều chỉnh đề xuất",
+        "budgetNote": "Ngân sách không có lịch sử nên hiện số hiện hành kèm điều chỉnh đã thống nhất để đối chiếu.",
+        "pendingTitle": "Đang chờ khách xác nhận",
+        "pendingEmpty": "Không có đề xuất nào đang chờ khách xác nhận.",
+        "notRecorded": "Chưa ghi nhận"
+      },
+      "historyActions": {
+        "created": "Đã tạo",
+        "updated": "Đã sửa nháp",
+        "sent": "Đã gửi khách",
+        "agreed": "Khách xác nhận trên Portal",
+        "agreed_internal": "Đã thống nhất nội bộ",
+        "agreed_off_portal": "Đã ghi nhận khách xác nhận",
+        "rejected": "Khách từ chối",
+        "cancelled": "Đã huỷ"
+      },
+      "projectClosedNote": "Tự đóng vì dự án đã hoàn thành hoặc đã huỷ.",
+      "errors": {
+        "generic": "Có lỗi xảy ra. Vui lòng thử lại.",
+        "titleRequired": "Hãy nhập tiêu đề thay đổi phạm vi.",
+        "hoursInvalid": "Nhập số giờ, ví dụ 2 hoặc -0,5.",
+        "budgetInvalid": "Nhập thay đổi ngân sách bằng số.",
+        "dueDaysInvalid": "Nhập số ngày nguyên, ví dụ 5 hoặc -2.",
+        "cancelNoteRequired": "Huỷ bản đã thống nhất bắt buộc ghi lý do.",
+        "sourceRequired": "Hãy ghi nguồn khách đã xác nhận (email, họp…).",
+        "invalidTransition": "Thay đổi phạm vi này không chuyển được sang trạng thái đó từ trạng thái hiện tại.",
+        "projectClosed": "Dự án đã hoàn thành hoặc đã huỷ không tạo thêm thay đổi phạm vi.",
+        "forbidden": "Bạn không có quyền thực hiện thao tác này."
+      }
+    },
+    "revisionReasons": {
+      "title": "Lý do vòng sửa",
+      "unclassified": "Chưa phân loại",
+      "queueHint": "Khách đã gửi trả chỉnh sửa và chưa phân loại — phân loại để BI-3 tách khách đổi yêu cầu khỏi lỗi Agency.",
+      "classify": "Phân loại",
+      "reclassify": "Sửa phân loại",
+      "save": "Lưu phân loại",
+      "cancel": "Huỷ",
+      "primary": "Lý do chính",
+      "attached": "Lý do phụ",
+      "notePlaceholder": "Ghi chú (không bắt buộc)",
+      "otherNotePlaceholder": "Giải thích lý do khác…",
+      "changeReason": "Lý do sửa phân loại",
+      "changeReasonPlaceholder": "Vì sao sửa phân loại?",
+      "classifiedBy": "Người phân loại {name}",
+      "history": "Lịch sử phân loại",
+      "historyEmpty": "Chưa có phân loại.",
+      "reasons": {
+        "client_change": "Khách thay đổi yêu cầu",
+        "agency_error": "Lỗi Agency",
+        "scope_addition": "Bổ sung nội dung",
+        "other": "Lý do khác"
+      },
+      "errors": {
+        "generic": "Có lỗi xảy ra. Vui lòng thử lại.",
+        "noReason": "Hãy chọn ít nhất một lý do.",
+        "primaryRequired": "Hãy đánh dấu đúng một lý do chính.",
+        "otherNoteRequired": "Lý do khác bắt buộc ghi chú giải thích.",
+        "changeReasonRequired": "Sửa phân loại bắt buộc ghi lý do.",
+        "notClassifiable": "Chỉ yêu cầu khách đã gửi trả chỉnh sửa mới phân loại được.",
+        "forbidden": "Bạn không có quyền thực hiện thao tác này."
+      }
     }
   },
   "Leads": {
@@ -1509,7 +1686,8 @@
       "reminder_approval_overdue": "Yêu cầu duyệt \"{approval}\" trong dự án {project} đã quá hạn",
       "portal_comment": "{actor} đã bình luận trong dự án {project}",
       "portal_file_comment": "{actor} đã bình luận trên file {file} (phiên bản v{version}) trong dự án {project}",
-      "portal_approval_response": "{actor} đã phản hồi phê duyệt \"{approval}\" trong dự án {project}"
+      "portal_approval_response": "{actor} đã phản hồi phê duyệt \"{approval}\" trong dự án {project}",
+      "portal_scope_change_response": "{actor} đã phản hồi thay đổi phạm vi \"{title}\" trong dự án {project}"
     }
   },
   "Analytics": {
@@ -1916,6 +2094,17 @@
         "text": "Văn bản bàn giao"
       },
       "contextNote": "Thời gian phản hồi gồm cả quy trình duyệt nội bộ của khách; đọc cùng loại đối tượng và số vòng yêu cầu, không xếp hạng khách hàng.",
+      "reasons": {
+        "title": "Vòng sửa theo lý do",
+        "note": "Đếm theo lý do chính nên tổng các lý do bằng số vòng đã phân loại. Lượt gắn gồm cả lý do phụ. Vòng chưa phân loại (gồm dữ liệu cũ) không vào tỉ lệ từng lý do; tỉ lệ chưa phân loại là chỉ số chất lượng dữ liệu.",
+        "classified": "Đã phân loại {classified} · chưa phân loại {unclassified} ({percent} trong {total} vòng)",
+        "primaryShare": "{count} vòng chính · {percent} số đã phân loại",
+        "attached": "{count} lượt gắn",
+        "unclassified": "Chưa phân loại",
+        "reclassified": "{count} lần sửa phân loại về sau",
+        "empty": "Không có vòng sửa trong kỳ này."
+      },
+
       "byObjectTitle": "Theo loại đối tượng",
       "repeat": {
         "title": "Số yêu cầu trên cùng đối tượng trước khi được duyệt",

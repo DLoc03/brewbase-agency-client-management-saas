@@ -445,3 +445,9 @@ Endpoints (staff `/api/v1`, `{data}` envelope):
 Migration `2026_12_25_100001` creates both tables (MySQL-safe,
 resumable guards, short index names) — acceptance machines run
 `php artisan migrate`.
+
+## 9. BI-3 revision reasons (Khoi B, DEC-048, FIX-097)
+
+- Revision rounds (`changes_requested` in the cohort) are counted by primary classification reason: `client_change`, `agency_error`, `scope_addition`, `other`. Each reason reports `primary_count`, `primary_percent_of_classified` (denominator: classified rounds only, so primary shares sum to 100% of classified) and `attached_count` (rounds carrying the reason at all, secondary included; attached counts may exceed the round total).
+- Unclassified rounds — including legacy rows from before classification existed — are never inferred into a reason. `revision_unclassified_count` and `revision_unclassified_percent` (denominator: all revision rounds) are data-quality figures, mirrored in `data_quality` with `reclassified_revisions_count` for rounds whose classification was later revised. Worked example: 4 rounds — client primary + agency attached, agency primary, scope primary, 1 unclassified — reads classified 3, unclassified 1 (25% of rounds), each primary 1 (33.33% of classified), `agency_error` attached 2.
+- Drill-down accepts `reason=client_change|agency_error|scope_addition|other|unclassified` and each row carries the staff-only classification (null when unclassified). Client/project/trend CSVs add classified/unclassified/unclassified-% columns, primary and attached counts per reason, and the reclassified count. JSON, drill-down and CSV read the same `figures()` computation.

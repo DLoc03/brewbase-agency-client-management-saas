@@ -244,6 +244,7 @@ export type ApprovalStatusFilter =
   | "action"
   | "pending"
   | "changes_requested"
+  | "unclassified"
   | "approved";
 export type ApprovalSort = "priority" | "due" | "newest" | "oldest";
 export type ApprovalViewMode = "group" | "flat";
@@ -268,6 +269,8 @@ export interface ApprovalListFields extends ApprovalDueFields {
   original_name?: string | null;
   delivery_batch_id?: number | null;
   delivery_batch?: ApprovalBatchFields | null;
+  /** Staff payload only (Khoi B): null = unclassified revision. */
+  classification?: { primary_reason: string } | null;
 }
 
 export interface ApprovalCounts {
@@ -276,6 +279,8 @@ export interface ApprovalCounts {
   pending: number;
   changes_requested: number;
   approved: number;
+  /** Classification queue size; Workspace summary only. */
+  unclassified?: number;
 }
 
 export interface ApprovalListQuery {
@@ -308,10 +313,14 @@ export function approvalPriority(
     if (approval.status === "changes_requested") return 2;
     return 3;
   }
-  if (approval.status === "changes_requested") return 0;
-  if (approval.status === "pending" && overdue) return 1;
-  if (approval.status === "pending") return 2;
-  return 3;
+  // Khoi B: the classification queue leads — sent back and not
+  // yet classified before classified sent-back rows.
+  const classified = (approval as unknown as ApprovalListFields).classification != null;
+  if (approval.status === "changes_requested" && !classified) return 0;
+  if (approval.status === "changes_requested") return 1;
+  if (approval.status === "pending" && overdue) return 2;
+  if (approval.status === "pending") return 3;
+  return 4;
 }
 
 export function approvalNeedsAction(
@@ -319,7 +328,9 @@ export function approvalNeedsAction(
   surface: ApprovalSurface,
   today?: string,
 ): boolean {
-  return approvalPriority(approval, surface, today) <= 1;
+  // Workspace: sent back (classified or not) + overdue pending.
+  // Portal: pending (overdue or not).
+  return approvalPriority(approval, surface, today) <= (surface === "portal" ? 1 : 2);
 }
 
 export function approvalCounts<T extends ApprovalDueFields>(
@@ -334,6 +345,11 @@ export function approvalCounts<T extends ApprovalDueFields>(
     changes_requested: list.filter((a) => a.status === "changes_requested")
       .length,
     approved: list.filter((a) => a.status === "approved").length,
+    unclassified: list.filter(
+      (a) =>
+        a.status === "changes_requested" &&
+        (a as unknown as ApprovalListFields).classification == null,
+    ).length,
   };
 }
 
@@ -364,6 +380,8 @@ export function filterApprovalItems<T extends ApprovalListFields>(
   return list.filter((a) => {
     if (query.filter === "action") {
       if (!approvalNeedsAction(a, surface, today)) return false;
+    } else if (query.filter === "unclassified") {
+      if (a.status !== "changes_requested" || a.classification != null) return false;
     } else if (query.filter !== "all" && a.status !== query.filter) {
       return false;
     }
@@ -633,6 +651,7 @@ function parseCounts(raw: unknown): ApprovalCounts | null {
     pending: pending ?? 0,
     changes_requested: changes ?? 0,
     approved: approved ?? 0,
+    unclassified: asNumber(r.unclassified) ?? undefined,
   };
 }
 

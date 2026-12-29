@@ -423,6 +423,7 @@ function OverviewView({
   onViewLocked: () => void;
 }) {
   const duration = useDuration(t);
+  const tr = useTranslations("Projects.revisionReasons");
   const f = data.figures;
   const repeat = data.repeat_requests;
   const quality = data.data_quality;
@@ -463,6 +464,22 @@ function OverviewView({
     qualityNotes.push(
       t("approvals.quality.legacyBatch", {
         count: quality.legacy_without_batch_count,
+      }),
+    );
+  // Khoi B: unclassified share is data quality, never a reason rate.
+  if (quality.unclassified_revisions_count > 0)
+    qualityNotes.push(
+      t("approvals.reasons.classified", {
+        classified: f.revision_classified_count,
+        unclassified: quality.unclassified_revisions_count,
+        percent: pct(quality.unclassified_revisions_percent, locale),
+        total: f.changes_requested_count,
+      }),
+    );
+  if (quality.reclassified_revisions_count > 0)
+    qualityNotes.push(
+      t("approvals.reasons.reclassified", {
+        count: quality.reclassified_revisions_count,
       }),
     );
 
@@ -607,6 +624,90 @@ function OverviewView({
             </li>
           ))}
         </ul>
+      </div>
+
+      <div className="rounded-card bg-card p-4 sm:p-5">
+        <p className="text-sm font-medium">{t("approvals.reasons.title")}</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          {t("approvals.reasons.note")}
+        </p>
+        {f.changes_requested_count === 0 ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {t("approvals.reasons.empty")}
+          </p>
+        ) : (
+          <>
+            <p className="mt-2 text-xs tabular-nums text-muted-foreground">
+              {t("approvals.reasons.classified", {
+                classified: f.revision_classified_count,
+                unclassified: f.revision_unclassified_count,
+                percent: pct(f.revision_unclassified_percent, locale),
+                total: f.changes_requested_count,
+              })}
+              {f.revision_reclassified_count > 0
+                ? ` · ${t("approvals.reasons.reclassified", { count: f.revision_reclassified_count })}`
+                : ""}
+            </p>
+            <ul className="mt-2 divide-y divide-slate-100">
+              {f.revision_reasons.map((row) => (
+                <li
+                  key={row.reason_code}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {tr(`reasons.${row.reason_code}`)}
+                    </p>
+                    <p className="truncate text-xs tabular-nums text-muted-foreground">
+                      {t("approvals.reasons.primaryShare", {
+                        count: row.primary_count,
+                        percent: pct(row.primary_percent_of_classified, locale),
+                      })}
+                      {" · "}
+                      {t("approvals.reasons.attached", { count: row.attached_count })}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onDrill(
+                        `${t("approvals.reasons.title")} · ${tr(`reasons.${row.reason_code}`)}`,
+                        { reason: row.reason_code, status: "changes_requested" },
+                      )
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent motion-reduce:transition-none"
+                  >
+                    <Icon name="eye" className="h-4 w-4" />
+                    {t("approvals.pending.viewGroup")}
+                  </button>
+                </li>
+              ))}
+              <li className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {t("approvals.reasons.unclassified")}
+                  </p>
+                  <p className="truncate text-xs tabular-nums text-muted-foreground">
+                    {f.revision_unclassified_count} · {pct(f.revision_unclassified_percent, locale)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onDrill(
+                      `${t("approvals.reasons.title")} · ${t("approvals.reasons.unclassified")}`,
+                      { reason: "unclassified", status: "changes_requested" },
+                    )
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent motion-reduce:transition-none"
+                >
+                  <Icon name="eye" className="h-4 w-4" />
+                  {t("approvals.pending.viewGroup")}
+                </button>
+              </li>
+            </ul>
+          </>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -1251,6 +1352,7 @@ function ApprovalDrillDialog({
   onClose: () => void;
 }) {
   const duration = useDuration(t);
+  const tr = useTranslations("Projects.revisionReasons");
   const [data, setData] = useState<ApprovalDrill | null>(null);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(15);
@@ -1340,6 +1442,21 @@ function ApprovalDrillDialog({
                       {row.is_overdue ? (
                         <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
                           {t("approvals.drill.overdueChip")}
+                        </span>
+                      ) : null}
+                      {row.status === "changes_requested" ? (
+                        <span
+                          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${
+                            row.classification
+                              ? "bg-[#7B61FF]/10 text-[#5B3DF0]"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {row.classification
+                            ? row.classification.reasons
+                                .map((r) => tr(`reasons.${r.reason_code}`))
+                                .join(" · ")
+                            : t("approvals.reasons.unclassified")}
                         </span>
                       ) : null}
                       {row.reminder_due_sent_at || row.reminder_overdue_sent_at ? (

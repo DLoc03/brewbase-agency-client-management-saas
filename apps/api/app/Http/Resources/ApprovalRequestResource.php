@@ -3,6 +3,8 @@
 namespace App\Http\Resources;
 
 use App\Models\ApprovalRequest;
+use App\Models\Membership;
+use App\Support\RevisionClassification;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -71,6 +73,17 @@ class ApprovalRequestResource extends JsonResource
                     : null,
                 'created_at' => $this->deliveryBatch->created_at?->toISOString(),
             ] : null),
+            // Khoi B (FIX-097): current revision-reason
+            // classification, staff only. The key is absent for
+            // Portal clients — internal labels never leave the
+            // agency. Null means unclassified (legacy included).
+            'classification' => $this->when(
+                $request->user()?->currentMembership()?->kind === Membership::KIND_STAFF
+                    && $this->relationLoaded('revisionClassifications'),
+                fn () => RevisionClassification::present(
+                    RevisionClassification::currentBatch($this->revisionClassifications)
+                )
+            ),
             // Derived at read time in the agency timezone (AP-2).
             'is_overdue' => $this->isOverdue(),
             'response_comment' => $this->response_comment,

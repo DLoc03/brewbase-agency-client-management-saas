@@ -63,6 +63,8 @@ const SUMMARY_DEFS: Array<{
   { key: "action", labelKey: "summary.action", dot: "bg-red-600" },
   { key: "pending", labelKey: "summary.pending", dot: "bg-slate-500" },
   { key: "changes_requested", labelKey: "summary.changesRequested", dot: "bg-amber-600" },
+  // Khoi B classification queue — Workspace only, filtered below.
+  { key: "unclassified", labelKey: "summary.unclassified", dot: "bg-[#7B61FF]" },
   { key: "approved", labelKey: "summary.approved", dot: "bg-emerald-600" },
 ];
 
@@ -244,7 +246,9 @@ export function ApprovalList<T extends ApprovalListFields>({
 
       {/* Summary counts — click to filter (preview pills). */}
       <div className="mt-3 flex flex-wrap gap-2">
-        {SUMMARY_DEFS.map((def) => {
+        {SUMMARY_DEFS.filter(
+          (def) => surface === "app" || def.key !== "unclassified",
+        ).map((def) => {
           const active = filter === def.key;
           return (
             <button

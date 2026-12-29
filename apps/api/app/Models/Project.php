@@ -119,6 +119,20 @@ class Project extends Model
         return $this->hasMany(DeliveryBatch::class);
     }
 
+    /** Scope changes recorded on this project (Khoi B, FIX-097). */
+    public function scopeChanges(): HasMany
+    {
+        return $this->hasMany(ScopeChange::class);
+    }
+
+    /** Completed/cancelled projects take no new scope changes. */
+    public function acceptsScopeChanges(): bool
+    {
+        return ! in_array($this->status, [
+            self::STATUS_COMPLETED, self::STATUS_CANCELLED,
+        ], true);
+    }
+
     /**
      * Budget reconciliation figures (docs/FINANCE_CONTRACT.md section
      * 6), computed at read time: the sum of this project's live

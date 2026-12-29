@@ -8,6 +8,9 @@ use App\Http\Requests\Projects\UpdateProjectRequest;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use App\Models\ProjectEstimateHistory;
+use App\Models\ScopeChange;
+use App\Models\ScopeChangeHistory;
+use App\Support\WorkspaceAudit;
 use App\Support\Tenant;
 use App\Models\Task;
 use App\Models\TaskChecklistItem;
@@ -94,9 +97,47 @@ class ProjectController extends Controller
         $reason = $data['estimate_change_reason'] ?? null;
         unset($data['estimate_change_reason']);
         $oldEstimate = $project->estimated_minutes !== null ? (int) $project->estimated_minutes : null;
+        $oldStatus = $project->status;
 
-        DB::transaction(function () use ($request, $project, $data, $reason, $oldEstimate) {
+        DB::transaction(function () use ($request, $project, $data, $reason, $oldEstimate, $oldStatus) {
             $project->update($data);
+            // Khoi B (FIX-097): closing a project auto-cancels its
+            // open scope-change proposals (draft / waiting on the
+            // client) with history + audit; agreed records stay as
+            // the official record. The history note is the machine
+            // code project_closed, translated by the UI.
+            if ($oldStatus !== $project->status && ! $project->acceptsScopeChanges()) {
+                $open = $project->scopeChanges()
+                    ->whereIn('status', [ScopeChange::STATUS_DRAFT, ScopeChange::STATUS_PENDING_CLIENT])
+                    ->get();
+                foreach ($open as $change) {
+                    $from = $change->status;
+                    $change->forceFill(['status' => ScopeChange::STATUS_CANCELLED])->save();
+                    ScopeChangeHistory::create([
+                        'scope_change_id' => $change->id,
+                        'action' => ScopeChangeHistory::ACTION_CANCELLED,
+                        'from_status' => $from,
+                        'to_status' => ScopeChange::STATUS_CANCELLED,
+                        'note' => 'project_closed',
+                        'actor_id' => $request->user()->id,
+                    ]);
+                    WorkspaceAudit::record(
+                        $request->user(),
+                        WorkspaceAudit::SCOPE_CHANGE_CANCELLED,
+                        WorkspaceAudit::TARGET_SCOPE_CHANGE,
+                        $change->id,
+                        $change->title,
+                        [
+                            'project_id' => $project->id,
+                            'from_status' => $from,
+                            'to_status' => ScopeChange::STATUS_CANCELLED,
+                            'auto_closed' => true,
+                            'project_status' => $project->status,
+                        ],
+                        $request->ip(),
+                    );
+                }
+            }
             $newEstimate = $project->estimated_minutes !== null ? (int) $project->estimated_minutes : null;
             if (array_key_exists('estimated_minutes', $data) && $newEstimate !== $oldEstimate) {
                 $this->recordEstimateChange($request, $project, $oldEstimate, $newEstimate, $reason);

@@ -63,10 +63,12 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <Skeleton className="h-7 w-64 max-w-full" />
+              <h1 className="truncate text-xl font-semibold tracking-tight">{t("title")}</h1>
               <HelpHint topic="dashboardMetrics" />
             </div>
-            <Skeleton className="mt-1 h-5 w-48 max-w-full" />
+            {/* Agency line is session data: reserve its exact
+                text-sm height so it swaps in without pushing. */}
+            <p className="h-5 text-sm text-muted-foreground" aria-hidden="true" />
           </div>
         </div>
         <div className="space-y-6">

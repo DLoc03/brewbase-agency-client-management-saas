@@ -170,9 +170,9 @@ export function SkeletonDetailPage({ backLink }: { backLink?: ReactNode }) {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        {backLink ?? <Skeleton className="h-4 w-32" />}
+        {backLink ?? <Skeleton className="h-5 w-32" />}
         <Skeleton className="h-7 w-72 max-w-full" />
-        <Skeleton className="h-4 w-48" />
+        <Skeleton className="h-5 w-48" />
       </div>
       <SkeletonStatRow count={4} />
       <div className="rounded-card bg-card p-5 shadow-soft">
@@ -188,14 +188,63 @@ export function SkeletonDetailPage({ backLink }: { backLink?: ReactNode }) {
   );
 }
 
-/** Twin of a list page: title, filter bar, table card. */
+/**
+ * Route-segment fallback frame with the REAL static title and
+ * description (FIX-096 follow-up, 80% acceptance): a grey bar in
+ * place of the title, with no description line, made the real
+ * header push everything down when the page chunk mounted.
+ * Per-route loading.tsx passes the page's own translated
+ * title/subtitle; only the data region below is a skeleton.
+ */
+export function PageLoadingFrame({
+  title,
+  subtitle,
+  variant = "list",
+  className = "space-y-6",
+  titleClassName = "text-xl font-semibold tracking-tight",
+  subtitleClassName = "text-sm text-muted-foreground",
+}: {
+  title: string;
+  subtitle?: string;
+  variant?: "list" | "form" | "cards";
+  className?: string;
+  titleClassName?: string;
+  subtitleClassName?: string;
+}) {
+  return (
+    <div className={className} aria-busy="true">
+      <div>
+        <h1 className={titleClassName}>{title}</h1>
+        {subtitle ? <p className={subtitleClassName}>{subtitle}</p> : null}
+      </div>
+      {variant === "list" ? (
+        <>
+          <div aria-hidden className="flex flex-wrap gap-3">
+            <Skeleton className="h-10 w-64 max-w-full rounded-lg" />
+            <Skeleton className="h-10 w-40 rounded-lg" />
+            <Skeleton className="h-10 w-40 rounded-lg" />
+          </div>
+          <SkeletonTableCard rows={8} columns={5} />
+        </>
+      ) : variant === "cards" ? (
+        <SkeletonCardGrid count={6} />
+      ) : (
+        <div aria-hidden className="space-y-4 rounded-card bg-card p-5 shadow-soft">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Data-region twin of a list page: filter bar, table card.
+ * No title skeleton — static headers render as real text via
+ * PageLoadingFrame in per-route loading.tsx (FIX-096). */
 export function SkeletonListPage() {
   return (
     <div aria-hidden className="space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-10 w-32 rounded-lg" />
-      </div>
       <div className="flex flex-wrap gap-3">
         <Skeleton className="h-10 w-64 max-w-full rounded-lg" />
         <Skeleton className="h-10 w-40 rounded-lg" />

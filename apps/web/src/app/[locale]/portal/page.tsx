@@ -98,7 +98,7 @@ function OverviewSkeleton() {
     <div aria-hidden className="space-y-8">
       <div>
         <Skeleton className="h-9 w-72 max-w-full" />
-        <Skeleton className="mt-3 h-4 w-96 max-w-full" />
+        <Skeleton className="mt-2 h-6 w-96 max-w-full" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from({ length: 2 }).map((_, i) => (

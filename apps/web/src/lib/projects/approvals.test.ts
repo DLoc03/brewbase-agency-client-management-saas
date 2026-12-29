@@ -162,11 +162,14 @@ describe("approval list priority per surface (FIX-096 preview)", () => {
   const pending = { status: "pending", due_date: "2026-12-30" };
   const approved = { status: "approved", due_date: "2026-12-20" };
 
-  it("Workspace: changes first, then overdue pending", () => {
+  it("Workspace: unclassified changes first, then overdue pending", () => {
+    // Khoi B: the classification queue leads the Workspace list.
+    const classified = { ...changes, classification: { primary_reason: "agency_error" } };
     expect(approvalPriority(changes, "app", today)).toBe(0);
-    expect(approvalPriority(overdue, "app", today)).toBe(1);
-    expect(approvalPriority(pending, "app", today)).toBe(2);
-    expect(approvalPriority(approved, "app", today)).toBe(3);
+    expect(approvalPriority(classified, "app", today)).toBe(1);
+    expect(approvalPriority(overdue, "app", today)).toBe(2);
+    expect(approvalPriority(pending, "app", today)).toBe(3);
+    expect(approvalPriority(approved, "app", today)).toBe(4);
   });
 
   it("Portal: overdue pending first, changes after pending", () => {
@@ -180,6 +183,7 @@ describe("approval list priority per surface (FIX-096 preview)", () => {
     const list = [changes, overdue, pending, approved];
     expect(approvalCounts(list, "app", today)).toEqual({
       all: 4, action: 2, pending: 2, changes_requested: 1, approved: 1,
+      unclassified: 1,
     });
     expect(approvalCounts(list, "portal", today).action).toBe(2);
   });

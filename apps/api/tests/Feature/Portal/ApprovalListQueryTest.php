@@ -155,7 +155,7 @@ class ApprovalListQueryTest extends TestCase
             collect($response->json('data'))->pluck('id')->all()
         );
         $this->assertSame(
-            ['all' => 9, 'action_needed' => 4, 'pending' => 6, 'changes_requested' => 2, 'approved' => 1],
+            ['all' => 9, 'action_needed' => 4, 'pending' => 6, 'changes_requested' => 2, 'approved' => 1, 'unclassified' => 2],
             $response->json('summary')
         );
         $this->assertSame(9, $response->json('meta.total'));
@@ -193,7 +193,7 @@ class ApprovalListQueryTest extends TestCase
         $this->assertSame($this->ids($ctx['r'], [2, 4, 9]),
             collect($auto->json('data'))->pluck('id')->all());
         $this->assertSame(
-            ['all' => 9, 'action_needed' => 4, 'pending' => 6, 'changes_requested' => 2, 'approved' => 1],
+            ['all' => 9, 'action_needed' => 4, 'pending' => 6, 'changes_requested' => 2, 'approved' => 1, 'unclassified' => 2],
             $auto->json('summary')
         );
 

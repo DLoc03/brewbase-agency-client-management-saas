@@ -20,9 +20,12 @@ use Illuminate\Validation\ValidationException;
  * being silently cut at the old per_page ceiling.
  *
  * Contract (both index endpoints):
- * - status: pending|approved|changes_requested|action_needed
- *   (action_needed = changes_requested + overdue pending on the
- *   Workspace side, plain pending on the Portal side).
+ * - status: pending|approved|changes_requested|action_needed|
+ *   unclassified (action_needed = changes_requested + overdue
+ *   pending on the Workspace side, plain pending on the Portal
+ *   side; unclassified = changes_requested with no revision-reason
+ *   classification yet, Khoi B FIX-097 — the classification queue
+ *   inside the same list).
  * - delivery_batch_id: a batch id of this project, or the literal
  *   "none" for requests without a batch (legacy rows). An id that
  *   is not a batch of this project is a 422, never a silent empty
@@ -52,7 +55,7 @@ trait ListsProjectApprovals
     protected function approvalListResponse(Request $request, Project $project, string $side): JsonResponse
     {
         $data = $request->validate([
-            'status' => ['nullable', Rule::in([...ApprovalRequest::STATUSES, 'action_needed'])],
+            'status' => ['nullable', Rule::in([...ApprovalRequest::STATUSES, 'action_needed', 'unclassified'])],
             'delivery_batch_id' => ['nullable', 'regex:/^(none|[1-9][0-9]*)$/'],
             'search' => ['nullable', 'string', 'max:255'],
             'sort' => ['nullable', Rule::in(['priority', 'due', 'newest', 'oldest'])],
@@ -213,6 +216,10 @@ trait ListsProjectApprovals
         if ($withStatus && ! empty($data['status'])) {
             if ($data['status'] === 'action_needed') {
                 $this->whereActionNeeded($query, $side, $today);
+            } elseif ($data['status'] === 'unclassified') {
+                // Classification queue: sent back, not yet classified.
+                $query->where('approval_requests.status', ApprovalRequest::STATUS_CHANGES_REQUESTED)
+                    ->whereDoesntHave('revisionClassifications');
             } else {
                 $query->where('approval_requests.status', $data['status']);
             }
@@ -286,16 +293,22 @@ trait ListsProjectApprovals
                         [ApprovalRequest::STATUS_PENDING, ApprovalRequest::STATUS_CHANGES_REQUESTED]
                     );
                 } else {
-                    // Sent back first (agency must resend), then
+                    // Sent back first (agency must resend) — inside
+                    // that group the unclassified ones first, they
+                    // are the classification queue (Khoi B) — then
                     // overdue pending (chase the client), then the
                     // rest of pending, approved history last.
                     $query->orderByRaw(
-                        'CASE WHEN approval_requests.status = ? THEN 0 '
+                        'CASE WHEN approval_requests.status = ? '
+                        .'AND NOT EXISTS (SELECT 1 FROM approval_revision_classifications arc '
+                        .'WHERE arc.approval_request_id = approval_requests.id) THEN 0 '
+                        .'WHEN approval_requests.status = ? THEN 1 '
                         .'WHEN approval_requests.status = ? '
                         .'AND approval_requests.due_date IS NOT NULL '
-                        .'AND approval_requests.due_date < ? THEN 1 '
-                        .'WHEN approval_requests.status = ? THEN 2 ELSE 3 END',
+                        .'AND approval_requests.due_date < ? THEN 2 '
+                        .'WHEN approval_requests.status = ? THEN 3 ELSE 4 END',
                         [
+                            ApprovalRequest::STATUS_CHANGES_REQUESTED,
                             ApprovalRequest::STATUS_CHANGES_REQUESTED,
                             ApprovalRequest::STATUS_PENDING,
                             $today,
@@ -336,7 +349,7 @@ trait ListsProjectApprovals
         $pending = (int) ($row->pending_count ?? 0);
         $changes = (int) ($row->changes_count ?? 0);
 
-        return [
+        $summary = [
             'all' => (int) ($row->all_count ?? 0),
             'action_needed' => $side === self::SIDE_PORTAL
                 ? $pending
@@ -345,6 +358,16 @@ trait ListsProjectApprovals
             'changes_requested' => $changes,
             'approved' => (int) ($row->approved_count ?? 0),
         ];
+        if ($side === self::SIDE_WORKSPACE) {
+            // Classification queue size (Khoi B): internal only,
+            // the Portal summary never carries it.
+            $summary['unclassified'] = $this->approvalQuery($project)
+                ->where('approval_requests.status', ApprovalRequest::STATUS_CHANGES_REQUESTED)
+                ->whereDoesntHave('revisionClassifications')
+                ->count();
+        }
+
+        return $summary;
     }
 
     /**

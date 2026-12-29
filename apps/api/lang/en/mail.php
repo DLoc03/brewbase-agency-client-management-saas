@@ -20,6 +20,13 @@ return [
             'body' => 'The approval of ":title" in project :project was due on :due_date and is still waiting for your decision. Please review it in the Client Portal so :agency can continue.',
         ],
     ],
+    'scope_change_request' => [
+        'greeting' => 'Hello :name,',
+        'subject' => 'Scope change to confirm: :title',
+        'body' => ':agency is asking you to confirm a scope change, ":title", in project :project. Please review the details and confirm or decline in the Client Portal.',
+        'action' => 'Review in the Client Portal',
+        'signoff' => 'on Brewbase',
+    ],
     'file_comment' => [
         'greeting' => 'Hello :name,',
         'subject' => 'New comment on :file',

@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ApprovalRequest;
+use App\Models\ApprovalRevisionClassification;
 use App\Models\Invoice;
 use App\Models\Project;
 use App\Models\ProjectFile;
@@ -25,6 +26,14 @@ use Illuminate\Support\Collection;
  * permissioned independently — money keys are omitted from
  * payloads/CSV without `invoices.view`, and `invoices.view` alone
  * never opens BI-3.
+ *
+ * Khoi B (FIX-097) adds the revision-reason dimension to the
+ * same figures() path: changes-requested rows count by primary
+ * reason (the primary counts sum to the classified count),
+ * secondary attachments are reported apart, and unclassified
+ * rows — legacy data included — stay out of every per-reason
+ * rate while their share of all revision rounds is shown as a
+ * data-quality figure. Reasons are never inferred.
  *
  * Lat 5 (BI-105) adds due-date history and delivery batches:
  * on-time is judged against the original deadline and the final
@@ -105,7 +114,7 @@ class BiApprovals
             ->whereBetween('created_at', BiReport::utcBounds($period['from'], $period['to']))
             ->with(['project:id,client_id,name', 'project.client:id,name',
                 'file:id,version_group_id,version_number,original_name',
-                'milestone:id,name'])
+                'milestone:id,name', 'revisionClassifications'])
             ->orderBy('created_at')->orderBy('id')
             ->get();
     }
@@ -164,8 +173,11 @@ class BiApprovals
         $onTimeOriginal = $withOriginal->filter(fn (ApprovalRequest $r) => $respondedOn($r)
             <= $r->original_due_date->toDateString())->count();
         $extensions = $responded->map(fn (ApprovalRequest $r) => $r->extensionCount());
+        $revisionReasons = self::revisionReasonFigures(
+            $responded->where('status', ApprovalRequest::STATUS_CHANGES_REQUESTED)
+        );
 
-        return [
+        return array_merge([
             'sent_count' => $sent,
             'responded_count' => $responded->count(),
             'pending_in_cohort_count' => $sent - $responded->count(),
@@ -202,7 +214,93 @@ class BiApprovals
             'extended_requests_count' => $extensions->filter(fn ($c) => $c > 0)->count(),
             'extensions_max' => (int) ($extensions->max() ?? 0),
             'missing_responded_at_count' => $responded->count() - $timed->count(),
+        ], $revisionReasons);
+    }
+
+    /**
+     * Revision rounds by reason (Khoi B, FIX-097) over the
+     * changes-requested rows of a cohort slice. Primary counts
+     * sum to the classified count; per-reason percents use the
+     * classified denominator only, so unclassified rows (legacy
+     * included) never enter a reason rate. Attached counts include
+     * secondary reasons and may exceed the revision count.
+     * Unclassified share uses all revision rounds as denominator.
+     * Reclassified count = classified rows whose current batch
+     * superseded an earlier one (classification data quality).
+     */
+    public static function revisionReasonFigures(Collection $changes): array
+    {
+        $batches = self::currentBatches($changes);
+        $classified = $batches->filter(fn (Collection $b) => $b->isNotEmpty());
+        $classifiedCount = $classified->count();
+        $unclassifiedCount = $changes->count() - $classifiedCount;
+
+        $reasons = collect(ApprovalRevisionClassification::REASONS)
+            ->map(function (string $code) use ($classified, $classifiedCount) {
+                $primary = $classified->filter(fn (Collection $batch) => $batch
+                    ->contains(fn ($row) => $row->is_primary && $row->reason_code === $code)
+                )->count();
+                $attached = $classified->filter(fn (Collection $batch) => $batch
+                    ->contains(fn ($row) => $row->reason_code === $code)
+                )->count();
+
+                return [
+                    'reason_code' => $code,
+                    'primary_count' => $primary,
+                    'primary_percent_of_classified' => $classifiedCount > 0
+                        ? round($primary / $classifiedCount * 100, 2) : null,
+                    'attached_count' => $attached,
+                ];
+            })->values()->all();
+
+        return [
+            'revision_classified_count' => $classifiedCount,
+            'revision_unclassified_count' => $unclassifiedCount,
+            'revision_unclassified_percent' => $changes->count() > 0
+                ? round($unclassifiedCount / $changes->count() * 100, 2) : null,
+            'revision_reclassified_count' => $classified->filter(
+                fn (Collection $batch) => $batch->first()?->supersedes_batch_id !== null
+            )->count(),
+            'revision_reasons' => $reasons,
         ];
+    }
+
+    /**
+     * Current classification batch per request id. Uses the
+     * eager-loaded relation when present (cohort path), otherwise
+     * one batched query — never one query per row.
+     *
+     * @return Collection<int, Collection>
+     */
+    public static function currentBatches(Collection $rows): Collection
+    {
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+        $loaded = $rows->every(
+            fn (ApprovalRequest $r) => $r->relationLoaded('revisionClassifications')
+        );
+        if ($loaded) {
+            return $rows->mapWithKeys(fn (ApprovalRequest $r) => [
+                $r->id => RevisionClassification::currentBatch($r->revisionClassifications),
+            ]);
+        }
+        $map = RevisionClassification::currentFor($rows->pluck('id')->all());
+
+        return $rows->mapWithKeys(fn (ApprovalRequest $r) => [
+            $r->id => $map[$r->id] ?? collect(),
+        ]);
+    }
+
+    /** Primary reason code of one request, null when unclassified. */
+    public static function primaryReason(ApprovalRequest $r): ?string
+    {
+        $batch = $r->relationLoaded('revisionClassifications')
+            ? RevisionClassification::currentBatch($r->revisionClassifications)
+            : (RevisionClassification::currentFor([$r->id])[$r->id] ?? collect());
+        $primary = $batch->firstWhere('is_primary', true) ?? $batch->first();
+
+        return $primary?->reason_code;
     }
 
     /** Median of a sorted numeric collection; null when empty. */
@@ -566,6 +664,9 @@ class BiApprovals
     public static function dataQuality(Collection $cohort, array $pending): array
     {
         $responded = $cohort->whereIn('status', ApprovalRequest::DECISIONS);
+        $figures = self::revisionReasonFigures(
+            $responded->where('status', ApprovalRequest::STATUS_CHANGES_REQUESTED)
+        );
 
         return [
             'pending_without_due_date_count' => $pending['no_due_date_count'],
@@ -581,6 +682,11 @@ class BiApprovals
                 fn ($r) => ! $r->historyTracked()
             )->count(),
             'legacy_without_batch_count' => $cohort->whereNull('delivery_batch_id')->count(),
+            // Khoi B: unclassified revision rounds in the cohort
+            // and how many classifications were later revised.
+            'unclassified_revisions_count' => $figures['revision_unclassified_count'],
+            'unclassified_revisions_percent' => $figures['revision_unclassified_percent'],
+            'reclassified_revisions_count' => $figures['revision_reclassified_count'],
         ];
     }
 }

@@ -162,6 +162,9 @@ class BiApprovalController extends Controller
             'status' => ['nullable', 'in:pending,approved,changes_requested'],
             'group' => ['nullable', 'in:pending,overdue,due_today,due_soon,long_wait,long_wait_no_due,no_due_date'],
             'object_type' => ['nullable', 'in:file,milestone,text'],
+            // Khoi B: drill into one primary revision reason, or
+            // the unclassified queue behind the BI-3 reason block.
+            'reason' => ['nullable', 'in:client_change,agency_error,scope_addition,other,unclassified'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -169,7 +172,7 @@ class BiApprovalController extends Controller
             ->with(['project:id,client_id,name', 'project.client:id,name',
                 'file:id,version_group_id,version_number,original_name',
                 'milestone:id,name', 'creator:id,name', 'responder:id,name',
-                'deliveryBatch:id,title']);
+                'deliveryBatch:id,title', 'revisionClassifications.classifier:id,name']);
         if (! empty($data['group'])) {
             $query->where('status', ApprovalRequest::STATUS_PENDING);
             $this->applyPendingGroup($query, $data['group']);
@@ -184,6 +187,18 @@ class BiApprovalController extends Controller
                 fn ($q) => $q->whereNull('file_id')->whereNull('milestone_id'));
 
         $all = (clone $query)->orderBy('created_at')->orderBy('id')->get();
+        if (! empty($data['reason'])) {
+            $all = $all->filter(function (ApprovalRequest $r) use ($data) {
+                if ($r->status !== ApprovalRequest::STATUS_CHANGES_REQUESTED) {
+                    return false;
+                }
+                $primary = BiApprovals::primaryReason($r);
+
+                return $data['reason'] === 'unclassified'
+                    ? $primary === null
+                    : $primary === $data['reason'];
+            })->values();
+        }
         $perPage = (int) ($data['per_page'] ?? 15);
         $page = (int) ($data['page'] ?? 1);
         $rows = $all->slice(($page - 1) * $perPage, $perPage)
@@ -414,6 +429,13 @@ class BiApprovalController extends Controller
             'extension_count' => $r->extensionCount(),
             'delivery_batch_id' => $r->delivery_batch_id,
             'delivery_batch_title' => $r->deliveryBatch?->title,
+            // Khoi B: internal classification on the drill-down row
+            // (staff surface only; null = unclassified).
+            'classification' => $r->relationLoaded('revisionClassifications')
+                ? \App\Support\RevisionClassification::present(
+                    \App\Support\RevisionClassification::currentBatch($r->revisionClassifications)
+                )
+                : null,
             'is_overdue' => $r->isOverdue($tz),
             'age_days' => (int) floor($r->created_at->diffInSeconds(Carbon::now('UTC')) / 86400),
             'reminder_due_sent_at' => $r->reminder_due_sent_at?->toIso8601String(),
@@ -428,23 +450,50 @@ class BiApprovalController extends Controller
                 'Tỷ lệ hoàn thiện cohort %', 'Đã duyệt', 'Yêu cầu sửa',
                 'Tỉ lệ duyệt %', 'Trung vị phản hồi (giờ)', 'Trung bình phản hồi (giờ)',
                 'Đúng hạn cuối %', 'Đúng hạn gốc %', 'Chưa đo được hạn gốc',
-                'Tổng số lần gia hạn', 'Yêu cầu có gia hạn']
+                'Tổng số lần gia hạn', 'Yêu cầu có gia hạn',
+                'Vòng sửa đã phân loại', 'Vòng sửa chưa phân loại', 'Chưa phân loại %',
+                'Lý do chính: khách thay đổi yêu cầu', 'Lý do chính: lỗi Agency',
+                'Lý do chính: bổ sung nội dung', 'Lý do chính: lý do khác',
+                'Lượt gắn: khách thay đổi yêu cầu', 'Lượt gắn: lỗi Agency',
+                'Lượt gắn: bổ sung nội dung', 'Lượt gắn: lý do khác',
+                'Đã sửa phân loại']
             : [$first, 'Sent', 'Responded', 'Pending in cohort',
                 'Cohort completion %', 'Approved', 'Changes requested',
                 'Approval rate %', 'Median response (hours)', 'Mean response (hours)',
                 'On-time final %', 'On-time original %', 'Original not measurable',
-                'Extensions total', 'Requests extended'];
+                'Extensions total', 'Requests extended',
+                'Revisions classified', 'Revisions unclassified', 'Unclassified %',
+                'Primary: client change', 'Primary: agency error',
+                'Primary: scope addition', 'Primary: other',
+                'Attached: client change', 'Attached: agency error',
+                'Attached: scope addition', 'Attached: other',
+                'Reclassified'];
     }
 
     private function figureRow(?string $name, array $r): array
     {
+        $primary = collect($r['revision_reasons'] ?? [])
+            ->keyBy('reason_code');
+
         return [$name, $r['sent_count'], $r['responded_count'],
             $r['pending_in_cohort_count'], $r['cohort_completion_percent'],
             $r['approved_count'], $r['changes_requested_count'],
             $r['approval_rate_percent'], $r['median_response_hours'],
             $r['mean_response_hours'], $r['on_time_final_rate_percent'],
             $r['on_time_original_rate_percent'], $r['original_not_measurable_count'],
-            $r['extensions_total'], $r['extended_requests_count']];
+            $r['extensions_total'], $r['extended_requests_count'],
+            $r['revision_classified_count'] ?? 0,
+            $r['revision_unclassified_count'] ?? 0,
+            $r['revision_unclassified_percent'] ?? null,
+            $primary['client_change']['primary_count'] ?? 0,
+            $primary['agency_error']['primary_count'] ?? 0,
+            $primary['scope_addition']['primary_count'] ?? 0,
+            $primary['other']['primary_count'] ?? 0,
+            $primary['client_change']['attached_count'] ?? 0,
+            $primary['agency_error']['attached_count'] ?? 0,
+            $primary['scope_addition']['attached_count'] ?? 0,
+            $primary['other']['attached_count'] ?? 0,
+            $r['revision_reclassified_count'] ?? 0];
     }
 
     private function deny(Request $request): ?JsonResponse

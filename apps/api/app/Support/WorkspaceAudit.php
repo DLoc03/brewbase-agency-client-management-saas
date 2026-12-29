@@ -30,9 +30,35 @@ class WorkspaceAudit
 
     public const FILE_DOWNLOAD_UNLOCKED = 'project_file.download_unlocked';
 
+    // Khoi B (FIX-097, DEC-048): every classification and scope
+    // change action is audited in the same transaction.
+    public const REVISION_CLASSIFIED = 'approval.revision_classified';
+
+    public const REVISION_RECLASSIFIED = 'approval.revision_reclassified';
+
+    public const SCOPE_CHANGE_CREATED = 'scope_change.created';
+
+    public const SCOPE_CHANGE_UPDATED = 'scope_change.updated';
+
+    public const SCOPE_CHANGE_SENT = 'scope_change.sent';
+
+    public const SCOPE_CHANGE_AGREED = 'scope_change.agreed';
+
+    public const SCOPE_CHANGE_REJECTED = 'scope_change.rejected';
+
+    public const SCOPE_CHANGE_CANCELLED = 'scope_change.cancelled';
+
+    public const SCOPE_CHANGE_AGREED_INTERNAL = 'scope_change.agreed_internal';
+
+    public const SCOPE_CHANGE_AGREED_OFF_PORTAL = 'scope_change.agreed_off_portal';
+
     public const TARGET_TIME_ENTRY = 'time_entry';
 
     public const TARGET_PROJECT_FILE = 'project_file';
+
+    public const TARGET_APPROVAL_REQUEST = 'approval_request';
+
+    public const TARGET_SCOPE_CHANGE = 'scope_change';
 
     /**
      * @param  array<string, mixed>  $metadata

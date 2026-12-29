@@ -62,4 +62,8 @@ return [
     'FILE_DOWNLOAD_LOCKED' => 'File này sẽ mở tải khi hoá đơn của dự án được thanh toán đủ.',
     'FILE_VERSION_IN_APPROVAL' => 'Phiên bản file này đang gắn với một yêu cầu duyệt nên không xoá được. Hãy tải lên một phiên bản mới thay thế.',
     'project_delete_confirmation_mismatch' => 'Nhập đúng tên dự án để xác nhận xoá.',
+    'REVISION_NOT_CLASSIFIABLE' => 'Chỉ yêu cầu khách đã gửi trả chỉnh sửa mới phân loại được.',
+    'SCOPE_CHANGE_INVALID_TRANSITION' => 'Thay đổi phạm vi này không chuyển được sang trạng thái đó từ trạng thái hiện tại.',
+    'SCOPE_CHANGE_ALREADY_RESPONDED' => 'Thay đổi phạm vi này đã được phản hồi rồi.',
+    'SCOPE_CHANGE_PROJECT_CLOSED' => 'Dự án đã hoàn thành hoặc đã huỷ không tạo thêm thay đổi phạm vi.',
 ];

@@ -37,6 +37,10 @@ class ApprovalRequest extends Model
         'creator', 'responder', 'file', 'agency',
         'deliveryBatch.approvalRequests:id,delivery_batch_id,status',
         'dueDateChanges.changer:id,name',
+        // Khoi B (FIX-097): classification rows load on both
+        // surfaces but the resource only emits them to staff —
+        // the Portal never receives internal labels.
+        'revisionClassifications.classifier:id,name',
     ];
 
     /** Decisions a client may send when responding. */
@@ -100,6 +104,23 @@ class ApprovalRequest extends Model
     {
         return $this->hasMany(ApprovalDueDateChange::class)
             ->orderBy('created_at')->orderBy('id');
+    }
+
+    /**
+     * Revision-reason classification rows (Khoi B, FIX-097):
+     * append-only batches, newest batch is the current
+     * classification; no rows means unclassified.
+     */
+    public function revisionClassifications(): HasMany
+    {
+        return $this->hasMany(ApprovalRevisionClassification::class)
+            ->orderBy('classified_at')->orderBy('id');
+    }
+
+    /** Scope changes linked to this request (optional link). */
+    public function scopeChanges(): HasMany
+    {
+        return $this->hasMany(ScopeChange::class);
     }
 
     /**

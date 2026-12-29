@@ -34,6 +34,8 @@ import { ApprovalDates } from "@/components/projects/ApprovalDates";
 import { ApprovalBatchHistory } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
 import { ApprovalList } from "@/components/projects/ApprovalList";
+import { RevisionClassificationPanel } from "@/components/projects/RevisionClassificationPanel";
+import { ScopeChangesSection } from "@/components/projects/ScopeChangesSection";
 import { TaskAvatarGroup } from "@/components/projects/TaskAvatarGroup";
 import { HelpHint } from "@/components/ui/HelpHint";
 import {
@@ -454,9 +456,14 @@ export default function ProjectDetailPage() {
     ["agency_owner", "admin", "project_manager", "accountant", "team_member"].includes(r)
   );
   const canViewFinance = !!session?.user.permissions.includes("projects.finance.view");
+  // DEC-048 (Khoi B): Sales Manager joins the client zone so the
+  // classification queue and scope-change records are reachable
+  // with scope_changes.manage; money stays behind the finance gate.
   const canViewClientZone = roles.some((r) =>
-    ["agency_owner", "admin", "project_manager", "team_member"].includes(r)
+    ["agency_owner", "admin", "project_manager", "sales_manager", "team_member"].includes(r)
   );
+  const canManageScopeChanges = !!session?.user.permissions.includes("scope_changes.manage");
+  const canConfirmScopeChanges = !!session?.user.permissions.includes("scope_changes.confirm");
   const showFinanceZone = canViewFinance || canViewProfitability || canViewExpenses || canCreateInvoice;
   const zones = [
     { id: "zone-overview", label: t("detail.zones.overview"), visible: true },
@@ -1555,6 +1562,9 @@ export default function ProjectDetailPage() {
             onEstimateSaved={() => setProfitabilityRefresh((n) => n + 1)}
             canUpdateProject={canUpdateProject}
           />
+          <section className="rounded-card bg-card p-6 text-card-foreground">
+            <ScopeChangesSection projectId={id} currency={currency} variant="hours" />
+          </section>
         </div>
       )}
 
@@ -1855,6 +1865,18 @@ export default function ProjectDetailPage() {
                           <ApprovalRecordButton surface="app" projectId={id} approvalId={a.id} status={a.status} />
                         </div>
                       )}
+                      <RevisionClassificationPanel
+                        projectId={id}
+                        approval={a}
+                        canManage={canManageScopeChanges}
+                        canConfirm={canConfirmScopeChanges}
+                        onClassified={(approvalId, classification) => {
+                          setPortalApprovals((prev) =>
+                            prev.map((x) => (x.id === approvalId ? { ...x, classification } : x)),
+                          );
+                          void fetchApprovals(approvalQueryRef.current, false);
+                        }}
+                      />
                       {canManagePortalApprovals && a.status === "pending" && editingDueId !== a.id && (
                         <div className="mt-2 flex flex-wrap items-center gap-3">
                           <button type="button" onClick={() => { setEditingDueId(a.id); setEditingDueValue(a.due_date ?? ""); setEditingDueReason(""); setPortalError(null); }} className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-violet-700 hover:underline"><Icon name="clock" className="h-3.5 w-3.5" /> {t("portal.editDue")}</button>
@@ -1957,6 +1979,14 @@ export default function ProjectDetailPage() {
             </div>
           )}
         </section>
+        <section className="rounded-card bg-card p-6 text-card-foreground">
+          <ScopeChangesSection
+            projectId={id}
+            currency={currency}
+            variant="client"
+            approvals={portalApprovals}
+          />
+        </section>
         </div>
       )}
 
@@ -2009,6 +2039,9 @@ export default function ProjectDetailPage() {
           <p className="mt-3 text-xs text-muted-foreground">
             {t("budget.note")}
           </p>
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <ScopeChangesSection projectId={id} currency={currency} variant="finance" />
+          </div>
         </section>
           )}
           {canViewProfitability && (

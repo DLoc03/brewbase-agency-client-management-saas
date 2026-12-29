@@ -68,6 +68,13 @@ class Notifier
 
     public const TYPE_REMINDER_APPROVAL_OVERDUE = 'reminder.approval_overdue';
 
+    // Khoi B (FIX-097, DEC-048): a client agreeing to or rejecting
+    // a scope change on the Portal notifies the proposer and the
+    // project manager in-app, mirroring portal.approval_response.
+    // The client side is emailed separately when a proposal is
+    // sent (clients never get in-app notifications).
+    public const TYPE_PORTAL_SCOPE_CHANGE_RESPONSE = 'portal.scope_change_response';
+
     /**
      * Notify one recipient. $recipient may be a User or a user id;
      * null recipients (e.g. an unassigned task) are a no-op.

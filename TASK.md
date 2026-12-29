@@ -1,5 +1,11 @@
 # TASK.md — Danh sách task theo ID
 Quy tắc ghi file này xem tại `docs/CONVENTIONS.md` mục F.2. Luồng trạng thái: `TODO → IN_PROGRESS → IN_REVIEW → DONE` · nhánh: `BLOCKED`, `REOPEN`.
+## FIX-096 — Đợt feedback nghiệm thu Lát 5 (2026-12-28)
+- Assignee: Muse · Level: L2 · Status: IN_REVIEW
+- Branch: feat/FIX-096-lat5-feedback-batch · PR: —
+- Blocked by: — (Lát 5 PR #269 đã merge; mẫu danh sách Phê duyệt đã được duyệt trước khi sửa thật)
+- Phạm vi: (1) khung tĩnh hiện ngay toàn hệ thống — tiêu đề/mô tả/bộ lọc/khung trang render chữ thật từ khung hình đầu, skeleton chỉ thay vùng dữ liệu đúng hình, không đẩy layout; nguyên nhân là cổng session chặn cả khung tĩnh, không phải next-intl; luật ghi vào UI_GUIDELINES §9. (2) Danh sách Phê duyệt Workspace + Portal theo mẫu đã duyệt: hàng tóm tắt bấm lọc kèm số đếm toàn dự án, tìm theo tên/file, lọc trạng thái/đợt, sắp xếp ưu tiên xử lý/hạn gần/mới/cũ, gom theo đợt (tiêu đề, chip trạng thái, tiến độ, thu/mở, đợt hoàn tất thu gọn), xem phẳng, nhóm chưa có đợt cuối, tải thêm theo đợt không cắt đợt làm đôi; API hai phía nhận `status`/`delivery_batch_id`/`search`/`sort`/`group_by=batch` + `summary` + phân trang theo đợt + danh sách đợt Portal, hết cắt âm thầm 100 yêu cầu; ưu tiên Workspace là bị yêu cầu sửa + chờ quá hạn, Portal là chờ khách quyết định hạn gần trước. (3) Portal phản hồi xong chip đợt của yêu cầu cùng đợt cập nhật ngay. (4) Nhãn đợt tự động hiện "Đợt tự động · ngày gửi" hai phía và dropdown, bỏ mã nội bộ. (5) Khối giờ tính phí chưa billed cân lại cỡ chữ, avatar cạnh tên. (6) Nút chuyển agency ở header Portal bỏ lồng thẻ. Không migration; i18n EN = VI.
+- Acceptance Criteria: PHPUnit xanh phần phê duyệt gồm lọc/tìm/sắp/đếm/phân trang theo đợt/>100 yêu cầu/quyền cross-tenant; tsc + Vitest + build xanh; parity EN = VI, quét khoá treo, byte-check; nghiệm thu bằng mắt checklist bổ sung Khối A gồm tải lại trang kiểm khung tĩnh và danh sách phê duyệt nhiều đợt hai phía.
 ## BI-105 — Lát 5 hoàn thiện BI: lịch sử hạn phê duyệt và đợt bàn giao (DEC-045, 2026-12-25)
 - Assignee: Muse · Level: L2 · Status: IN_REVIEW
 - Branch: feat/BI-105-approval-history-batches-lat5 · PR: #269

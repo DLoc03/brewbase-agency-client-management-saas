@@ -1,6 +1,10 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import {
+  approvalBatchDisplayName,
+  formatDueDate,
+} from "@/lib/projects/approvals";
 
 /**
  * Lat 5 (BI-105): delivery-batch chip + due-date history for one
@@ -40,11 +44,18 @@ const batchStatusClass: Record<string, string> = {
 export function ApprovalBatchHistory({
   approval,
   className = "",
+  hideBatchChip = false,
+  timeZone,
 }: {
   approval: ApprovalBatchHistoryData;
   className?: string;
+  /** FIX-096: grouped lists already name the batch in the group
+   *  header, so the per-item chip would only repeat it. */
+  hideBatchChip?: boolean;
+  timeZone?: string | null;
 }) {
   const t = useTranslations("Projects");
+  const c = useTranslations("Common");
   const locale = useLocale();
   const fmtDate = (date: string | null | undefined) =>
     date
@@ -62,12 +73,22 @@ export function ApprovalBatchHistory({
   return (
     <div className={`space-y-1 text-xs text-muted-foreground ${className}`}>
       <p className="flex flex-wrap items-center gap-2">
-        {batch ? (
+        {batch && !hideBatchChip ? (
           <span
             className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 font-medium ${batchStatusClass[batch.status] ?? batchStatusClass.pending}`}
           >
-            {batch.title || t("portal.batchLabel", { id: batch.id })} ·{" "}
-            {t(`portal.batchStatuses.${batch.status}`)}
+            {/* FIX-096: untitled (automatic) batches read as
+                "automatic batch · sent date", never the DB id. */}
+            {approvalBatchDisplayName(
+              batch,
+              {
+                autoWithDate: (date) => c("approvalList.batchAuto", { date }),
+                auto: c("approvalList.batchAutoNoDate"),
+              },
+              (dateOnly) => formatDueDate(dateOnly, locale),
+              timeZone,
+            )}{" "}
+            · {t(`portal.batchStatuses.${batch.status}`)}
           </span>
         ) : null}
         {tracked && approval.original_due_date ? (

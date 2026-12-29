@@ -304,14 +304,25 @@ export default function SettingsPage() {
   if (isLoading || loading) {
     if (showSkeleton) {
       return (
-        <div className="w-full max-w-3xl px-6 py-8 space-y-6">
-          <Skeleton className="h-8 w-48" />
-          <div className="rounded-card bg-card shadow-soft p-6 space-y-4">
-            <Skeleton className="h-5 w-24" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
+        <div className="w-full max-w-5xl px-6 py-6 space-y-8" aria-busy="true">
+          {/* FIX-096 static frame: same container as the real page,
+              title/description/section heading as real text. */}
+          <div>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="agencySettings" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
           </div>
+          <section className="rounded-card bg-card shadow-soft p-6 space-y-4">
+            <div>
+              <h2 className="text-lg font-semibold">{t("sections.general")}</h2>
+              <p className="text-xs text-muted-foreground">{t("sections.generalHint")}</p>
+            </div>
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </section>
         </div>
       );
     }

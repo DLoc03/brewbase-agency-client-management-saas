@@ -353,7 +353,17 @@ export default function LeadDetailPage() {
   };
 
   if (loading) {
-    return <SkeletonDetailPage />;
+    // FIX-096: title is data, but the static back link anchors
+    // the frame from the first frame.
+    return (
+      <SkeletonDetailPage
+        backLink={
+          <Link href="/leads" className="text-sm font-medium hover:underline">
+            ← {t("actions.back")}
+          </Link>
+        }
+      />
+    );
   }
 
   if (!lead) {

@@ -11,7 +11,7 @@ import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
-import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import {
   createClient,
@@ -231,7 +231,10 @@ export default function ClientsPage() {
           </div>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        {canCreate && (
+        {isLoading ? (
+          // FIX-096: permission-dependent button keeps its slot.
+          <Skeleton className="h-10 w-40 rounded-md" />
+        ) : canCreate && (
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}

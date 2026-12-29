@@ -33,9 +33,21 @@ import { ApprovalDueChip } from "@/components/projects/ApprovalDueChip";
 import { ApprovalDates } from "@/components/projects/ApprovalDates";
 import { ApprovalBatchHistory } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
+import { ApprovalList } from "@/components/projects/ApprovalList";
 import { TaskAvatarGroup } from "@/components/projects/TaskAvatarGroup";
 import { HelpHint } from "@/components/ui/HelpHint";
-import { approvalDueErrorKey, sortApprovalsByDue } from "@/lib/projects/approvals";
+import {
+  APPROVAL_LIST_PER_PAGE,
+  approvalBatchDisplayName,
+  approvalDueErrorKey,
+  approvalListQueryString,
+  formatDueDate,
+  mergeApprovalItems,
+  parseApprovalListResponse,
+  type ApprovalBatchFields,
+  type ApprovalCounts,
+  type ApprovalListQuery,
+} from "@/lib/projects/approvals";
 import {
   getProject,
   updateProject,
@@ -102,9 +114,20 @@ function DropzoneInternal({ onFile, label }: { onFile: (f: File) => void; label:
 function approvalStatusClass(status: string): string {
   switch (status) {
     case "approved": return "bg-emerald-100 text-emerald-800";
-    case "changes_requested": return "bg-rose-100 text-rose-800";
-    default: return "bg-amber-100 text-amber-800";
+    case "changes_requested": return "bg-amber-100 text-amber-800";
+    default: return "bg-slate-100 text-slate-700";
   }
+}
+
+/** FIX-096: merge batch lists by id (fresh copy wins), keeping
+ *  locally created batches the server list does not know yet. */
+function mergeBatchLists(
+  prev: ApprovalBatchFields[],
+  next: ApprovalBatchFields[],
+): ApprovalBatchFields[] {
+  const byId = new Map(prev.map((b) => [b.id, b]));
+  for (const batch of next) byId.set(batch.id, { ...byId.get(batch.id), ...batch });
+  return [...byId.values()];
 }
 
 export default function ProjectDetailPage() {
@@ -185,6 +208,17 @@ export default function ProjectDetailPage() {
   // creates one batch per send, "new" names a new batch, an id
   // joins that existing batch.
   const [deliveryBatches, setDeliveryBatches] = useState<any[]>([]);
+  // FIX-096: approval list summary/pagination from the API when it
+  // returns them; the list component falls back to client-side
+  // counts/grouping over the loaded items when it does not.
+  const [approvalCounts, setApprovalCounts] = useState<ApprovalCounts | null>(null);
+  const [approvalHasMore, setApprovalHasMore] = useState(false);
+  const [approvalLoadingMore, setApprovalLoadingMore] = useState(false);
+  const approvalQueryRef = useRef<ApprovalListQuery>({
+    filter: "all", batchId: "all", search: "", sort: "priority",
+    page: 1, perPage: APPROVAL_LIST_PER_PAGE,
+  });
+  const approvalPageRef = useRef(1);
   const [portalApprovalBatch, setPortalApprovalBatch] = useState("");
   const [portalApprovalBatchTitle, setPortalApprovalBatchTitle] = useState("");
 
@@ -271,6 +305,44 @@ export default function ProjectDetailPage() {
     }
   };
 
+  // FIX-096: fetch one approvals page with the list contract
+  // (status/delivery_batch_id/search/sort/page/per_page), union-
+  // merging into the loaded items. A 400/422 (backend not taking
+  // the new params yet) retries bare; summary counts, the batch
+  // list and pagination meta are used when returned and ignored
+  // when absent — the list derives them client-side instead.
+  const fetchApprovals = async (query: ApprovalListQuery, append: boolean) => {
+    const page = append ? approvalPageRef.current + 1 : 1;
+    const q = { ...query, page };
+    approvalQueryRef.current = q;
+    if (append) setApprovalLoadingMore(true);
+    try {
+      let res = await fetch(
+        `/api/projects/${id}/approvals?${approvalListQueryString(q)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      if (!res.ok && (res.status === 400 || res.status === 422)) {
+        res = await fetch(
+          `/api/projects/${id}/approvals?per_page=${q.perPage}&page=${page}`,
+          { headers: { Accept: "application/json" } },
+        );
+      }
+      if (!res.ok) return;
+      const parsed = parseApprovalListResponse<any>(await res.json(), page);
+      approvalPageRef.current = parsed.page;
+      setPortalApprovals((prev) => mergeApprovalItems(prev, parsed.items));
+      if (parsed.counts) setApprovalCounts(parsed.counts);
+      if (parsed.batches.length > 0) {
+        setDeliveryBatches((prev) => mergeBatchLists(prev, parsed.batches));
+      }
+      setApprovalHasMore(parsed.hasMore);
+    } catch {
+      // Keep the loaded list; the toolbar still filters client-side.
+    } finally {
+      if (append) setApprovalLoadingMore(false);
+    }
+  };
+
   useEffect(() => {
     if (session && id) loadAll();
   }, [session, id]);
@@ -289,19 +361,20 @@ export default function ProjectDetailPage() {
           return [];
         }
       };
-      const [files, comments, approvals, history, batches] = await Promise.all([
+      const [files, comments, history, batches] = await Promise.all([
         fetchJson(`/api/projects/${id}/files?per_page=100`),
         fetchJson(`/api/projects/${id}/portal-comments?per_page=100`),
-        fetchJson(`/api/projects/${id}/approvals?per_page=100`),
         fetchJson(`/api/projects/${id}/history?per_page=100`),
         fetchJson(`/api/projects/${id}/delivery-batches`),
       ]);
       if (cancelled) return;
       setPortalFiles(files);
       setPortalComments(comments);
-      setPortalApprovals(approvals);
       setPortalHistory(history);
-      setDeliveryBatches(Array.isArray(batches) ? batches : []);
+      if (Array.isArray(batches) && batches.length > 0) {
+        setDeliveryBatches((prev) => mergeBatchLists(prev, batches));
+      }
+      void fetchApprovals(approvalQueryRef.current, false);
     };
     loadPortal();
     return () => { cancelled = true; };
@@ -673,12 +746,67 @@ export default function ProjectDetailPage() {
     }
   };
 
-  if (isLoading || !session) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+  // FIX-096: static frame first — the session gate renders the same
+  // geometric detail skeleton as the data load, never centred text
+  // that real content bursts out of.
+  const detailSkeleton = (
+  <div aria-hidden className="space-y-6">
+    <Skeleton className="h-5 w-24" />
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 flex-1 space-y-2">
+        <Skeleton className="h-8 w-1/2" />
+        <Skeleton className="h-4 w-1/3" />
       </div>
-    );
+      <Skeleton className="h-6 w-20 rounded-full" />
+    </div>
+    <section className="flex flex-wrap gap-x-8 gap-y-3 rounded-card bg-card p-4 shadow-soft">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <div key={i} className="space-y-2">
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+      ))}
+    </section>
+    <div className="flex gap-1 rounded-card bg-card px-2 py-2 shadow-soft">
+      {Array.from({ length: 5 }).map((_, i) => (
+        <Skeleton key={i} className="h-8 w-24 rounded-md" />
+      ))}
+    </div>
+    <section className="space-y-3 rounded-card bg-card p-6 shadow-soft">
+      <Skeleton className="h-5 w-40" />
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-5/6" />
+      <Skeleton className="h-4 w-2/3" />
+    </section>
+    <section className="space-y-4 rounded-card bg-card p-6 shadow-soft">
+      <Skeleton className="h-5 w-32" />
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-4 w-1/4" />
+        <Skeleton className="h-1.5 w-full rounded-full" />
+      </div>
+    </section>
+    <section className="space-y-4 rounded-card bg-card p-6 shadow-soft">
+      <Skeleton className="h-5 w-24" />
+      <div className="hidden lg:block">
+        <DataTableSkeleton
+          framed={false}
+          rows={4}
+          columns={["w-[34%]", "w-[14%]", "w-[12%]", "w-[18%]", "w-[12%]", "w-[10%]"]}
+        />
+      </div>
+      <div className="space-y-3 lg:hidden">
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-14 w-full" />
+        <Skeleton className="h-14 w-full" />
+      </div>
+    </section>
+  </div>
+
+  );
+
+  if (isLoading || !session) {
+    return detailSkeleton;
   }
 
   if (!project) {
@@ -696,62 +824,7 @@ export default function ProjectDetailPage() {
       // Fast load: hold the layout height without flashing a skeleton (DEC-021).
       return <div className="min-h-[60vh]" />;
     }
-    // First load: geometric skeleton of the detail layout (DEC-021). The
-    // Tasks section gets a true table twin (DEC-022), not generic bars.
-    return (
-      <div aria-hidden className="space-y-6">
-        <Skeleton className="h-5 w-24" />
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 space-y-2">
-            <Skeleton className="h-8 w-1/2" />
-            <Skeleton className="h-4 w-1/3" />
-          </div>
-          <Skeleton className="h-6 w-20 rounded-full" />
-        </div>
-        <section className="flex flex-wrap gap-x-8 gap-y-3 rounded-card bg-card p-4 shadow-soft">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="space-y-2">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-5 w-24" />
-            </div>
-          ))}
-        </section>
-        <div className="flex gap-1 rounded-card bg-card px-2 py-2 shadow-soft">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-24 rounded-md" />
-          ))}
-        </div>
-        <section className="space-y-3 rounded-card bg-card p-6 shadow-soft">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-          <Skeleton className="h-4 w-2/3" />
-        </section>
-        <section className="space-y-4 rounded-card bg-card p-6 shadow-soft">
-          <Skeleton className="h-5 w-32" />
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-1/3" />
-            <Skeleton className="h-4 w-1/4" />
-            <Skeleton className="h-1.5 w-full rounded-full" />
-          </div>
-        </section>
-        <section className="space-y-4 rounded-card bg-card p-6 shadow-soft">
-          <Skeleton className="h-5 w-24" />
-          <div className="hidden lg:block">
-            <DataTableSkeleton
-              framed={false}
-              rows={4}
-              columns={["w-[34%]", "w-[14%]", "w-[12%]", "w-[18%]", "w-[12%]", "w-[10%]"]}
-            />
-          </div>
-          <div className="space-y-3 lg:hidden">
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
-        </section>
-      </div>
-    );
+    return detailSkeleton;
   }
 
   const nextMilestone = milestones
@@ -1691,7 +1764,7 @@ export default function ProjectDetailPage() {
                   e.preventDefault();
                   if (!portalApprovalTitle.trim() && !portalApprovalFileId) return;
                   const res = await fetch(`/api/projects/${id}/approvals`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: portalApprovalTitle.trim() || undefined, description: portalApprovalDesc.trim() || undefined, file_id: portalApprovalFileId ? Number(portalApprovalFileId) : undefined, due_date: portalApprovalDue || undefined, delivery_batch_id: portalApprovalBatch && portalApprovalBatch !== "new" ? Number(portalApprovalBatch) : undefined, batch_title: portalApprovalBatch === "new" ? portalApprovalBatchTitle.trim() || undefined : undefined }) });
-                  if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => [b.data, ...prev]); if (b.data?.delivery_batch) setDeliveryBatches((prev) => prev.some((x) => x.id === b.data.delivery_batch.id) ? prev : [{ ...b.data.delivery_batch, requests_count: 1 }, ...prev]); setPortalApprovalTitle(""); setPortalApprovalDesc(""); setPortalApprovalFileId(""); setPortalApprovalDue(""); setPortalApprovalBatch(""); setPortalApprovalBatchTitle(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Approval failed"); }
+                  if (res.ok) { const b = await res.json(); setPortalApprovals((prev) => [b.data, ...prev]); if (b.data?.delivery_batch) setDeliveryBatches((prev) => prev.some((x) => x.id === b.data.delivery_batch.id) ? prev.map((x) => x.id === b.data.delivery_batch.id ? { ...x, ...b.data.delivery_batch, requests_count: (x.requests_count ?? 0) + 1 } : x) : [{ ...b.data.delivery_batch, requests_count: b.data.delivery_batch.requests_count ?? 1 }, ...prev]); void fetchApprovals(approvalQueryRef.current, false); setPortalApprovalTitle(""); setPortalApprovalDesc(""); setPortalApprovalFileId(""); setPortalApprovalDue(""); setPortalApprovalBatch(""); setPortalApprovalBatchTitle(""); } else { const b = await res.json().catch(()=>null); setPortalError(b?.error?.message || "Approval failed"); }
                 }} className="space-y-2 rounded-md bg-muted/30 p-3">
                   <input value={portalApprovalTitle} onChange={(e) => setPortalApprovalTitle(e.target.value)} placeholder={t("portal.approvals")} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" />
                   <textarea value={portalApprovalDesc} onChange={(e) => setPortalApprovalDesc(e.target.value)} rows={2} className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm" placeholder={t("fields.description")} />
@@ -1713,7 +1786,7 @@ export default function ProjectDetailPage() {
                       options={[
                         { value: "", label: t("portal.batchAuto") },
                         { value: "new", label: t("portal.batchNew") },
-                        ...deliveryBatches.map((b: any) => ({ value: String(b.id), label: `${b.title || t("portal.batchLabel", { id: b.id })} · ${t(`portal.batchStatuses.${b.status}`)}` })),
+                        ...deliveryBatches.map((b: any) => ({ value: String(b.id), label: `${approvalBatchDisplayName(b, { autoWithDate: (date) => c("approvalList.batchAuto", { date }), auto: c("approvalList.batchAutoNoDate") }, (dateOnly) => formatDueDate(dateOnly, locale), session?.agency?.timezone)} · ${t(`portal.batchStatuses.${b.status}`)}` })),
                       ]}
                       className="w-full"
                       ariaLabel={t("portal.batch")}
@@ -1733,12 +1806,19 @@ export default function ProjectDetailPage() {
                   </div>
                 </form>
               )}
-              {portalApprovals.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("portal.noApprovals")}</p>
-              ) : (
-                <ul className="divide-y divide-slate-100">
-                  {sortApprovalsByDue(portalApprovals).map((a: any) => (
-                    <li key={a.id} className="py-4 text-sm first:pt-0 last:pb-0">
+              <ApprovalList
+                surface="app"
+                items={portalApprovals}
+                serverCounts={approvalCounts}
+                serverBatches={deliveryBatches}
+                hasMore={approvalHasMore}
+                loadingMore={approvalLoadingMore}
+                timeZone={session?.agency?.timezone}
+                emptyLabel={t("portal.noApprovals")}
+                onQueryChange={(q) => void fetchApprovals(q, false)}
+                onLoadMore={(q) => void fetchApprovals(q, true)}
+                renderItem={(a: any, ctx) => (
+                    <li key={a.id} className="py-3.5 text-sm">
                       <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <p className="min-w-0 break-words font-medium">{a.title}</p>
                         <span className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
@@ -1751,9 +1831,15 @@ export default function ProjectDetailPage() {
                           <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${approvalStatusClass(a.status)}`}>{t(`portal.approvalStatuses.${a.status}`)}</span>
                         </span>
                       </div>
-                      {a.description && <p className="mt-1 text-muted-foreground">{a.description}</p>}
+                      {a.created_by && (
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Avatar name={a.created_by.name} seed={a.created_by.id} userId={a.created_by.id} surface="app" className="h-5 w-5 shrink-0 text-[9px]" />
+                          <span className="truncate font-medium text-foreground">{a.created_by.name}</span>
+                        </p>
+                      )}
+                      {a.description && <p className="mt-1 text-[13px] text-muted-foreground">{a.description}</p>}
                       <ApprovalDates approval={a} timeZone={session?.agency?.timezone} className="mt-1 text-xs tabular-nums text-muted-foreground" />
-                      <ApprovalBatchHistory approval={a} className="mt-1" />
+                      <ApprovalBatchHistory approval={a} className="mt-1" hideBatchChip={ctx.grouped} timeZone={session?.agency?.timezone} />
                       {a.response_comment && a.responded_at && (
                         <div className="mt-3 rounded-lg bg-muted/50 px-3 py-2">
                           <div className="flex items-center gap-2">
@@ -1774,7 +1860,7 @@ export default function ProjectDetailPage() {
                           <button type="button" onClick={() => { setEditingDueId(a.id); setEditingDueValue(a.due_date ?? ""); setEditingDueReason(""); setPortalError(null); }} className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-violet-700 hover:underline"><Icon name="clock" className="h-3.5 w-3.5" /> {t("portal.editDue")}</button>
                           <button type="button" onClick={async () => {
                             await fetch(`/api/projects/${id}/approvals/${a.id}`, { method: "DELETE" });
-                            setPortalApprovals((prev) => prev.filter((x) => x.id !== a.id));
+                            setPortalApprovals((prev) => prev.filter((x) => x.id !== a.id)); void fetchApprovals(approvalQueryRef.current, false);
                           }} className="inline-flex items-center justify-center gap-1.5 text-xs text-red-600 hover:underline"><Icon name="trash-2" className="h-3.5 w-3.5" /> {t("actions.delete")}</button>
                         </div>
                       )}
@@ -1802,9 +1888,8 @@ export default function ProjectDetailPage() {
                         </div>
                       )}
                     </li>
-                  ))}
-                </ul>
-              )}
+                )}
+              />
             </div>
           )}
 

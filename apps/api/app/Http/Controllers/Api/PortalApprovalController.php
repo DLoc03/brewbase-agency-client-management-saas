@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\ApiException;
+use App\Http\Controllers\Api\Concerns\ListsProjectApprovals;
 use App\Http\Controllers\Api\Concerns\ResolvesPortalProject;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Portal\RespondApprovalRequest;
@@ -10,8 +11,8 @@ use App\Http\Resources\ApprovalRequestResource;
 use App\Models\ApprovalRequest;
 use App\Support\ApprovalRecordPdf;
 use App\Support\Notifier;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 
 /**
@@ -24,24 +25,32 @@ use Illuminate\Http\Response;
  */
 class PortalApprovalController extends Controller
 {
-    use ResolvesPortalProject;
+    use ListsProjectApprovals, ResolvesPortalProject;
 
-    public function index(Request $request, int $projectId): AnonymousResourceCollection
+    /**
+     * Filterable/searchable/sortable list with summary counts and
+     * optional batch grouping — see ListsProjectApprovals for the
+     * contract. Portal priority puts pending first, soonest
+     * deadline first: what needs the client's decision.
+     */
+    public function index(Request $request, int $projectId): JsonResponse
     {
         $project = $this->portalProject($projectId);
 
-        // Pending first, then newest — the client sees what needs
-        // their decision before the answered history.
-        $approvals = $project->approvalRequests()
-            ->with(ApprovalRequest::RESOURCE_RELATIONS)
-            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [ApprovalRequest::STATUS_PENDING])
-            // Soonest deadline first among pending; no deadline last.
-            ->orderByRaw('due_date IS NULL')
-            ->orderBy('due_date')
-            ->latest()
-            ->paginate(min($request->integer('per_page', 15), 100));
+        return $this->approvalListResponse($request, $project, self::SIDE_PORTAL);
+    }
 
-        return ApprovalRequestResource::collection($approvals);
+    /**
+     * Delivery batches of the client's own project, newest first
+     * — the Portal twin of the Workspace batch list, for the
+     * batch filter. Scoped through portalProject(), so another
+     * client's or another agency's project is a 404.
+     */
+    public function batches(Request $request, int $projectId): JsonResponse
+    {
+        $project = $this->portalProject($projectId);
+
+        return $this->deliveryBatchListResponse($request, $project);
     }
 
     public function respond(RespondApprovalRequest $request, int $projectId, int $approvalId): ApprovalRequestResource

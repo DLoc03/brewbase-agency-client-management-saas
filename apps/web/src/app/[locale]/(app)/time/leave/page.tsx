@@ -131,7 +131,39 @@ export default function LeavePage() {
     if (session) load();
   }, [session, load]);
 
-  if (isLoading || !session) return <PageSkeleton />;
+  if (isLoading || !session) {
+    // FIX-096 static frame: title, notes and action labels render
+    // immediately (disabled); only the data sections skeleton.
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="leaveSchedule" />
+            </div>
+            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+              {t("subtitle")} {t("example")}
+            </p>
+            <p className="mt-1 max-w-3xl text-xs text-muted-foreground">
+              {t("priorityNote")}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" disabled className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium opacity-50">
+              <Icon name="download" className="h-4 w-4" />
+              {t("actions.exportCsv")}
+            </button>
+            <button type="button" disabled className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50">
+              <Icon name="plus" className="h-4 w-4" />
+              {t("actions.addLeave")}
+            </button>
+          </div>
+        </div>
+        <PageSkeleton />
+      </div>
+    );
+  }
 
   const header = (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

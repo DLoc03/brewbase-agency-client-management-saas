@@ -20,7 +20,7 @@ import { ApprovalsTab } from "@/components/insights/ApprovalsTab";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { Select } from "@/components/ui/Select";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, SkeletonTabBody } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTabBar, SkeletonTabBody } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
 import { statusBadgeClass } from "@/lib/status-colors";
 import {
@@ -1633,7 +1633,83 @@ export default function InsightsPage() {
   }, [session, hiddenTabs]);
 
   if (isLoading || !session) {
-    return <SkeletonTabBody />;
+    // FIX-096 static frame: title, notes and period filter labels
+    // render immediately (disabled); allowed tabs are
+    // permission-dependent, so the tab bar is a same-height
+    // skeleton and only the tab body is a data skeleton.
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+            <HelpHint
+              topics={[
+                "biProfitability",
+                "biOperatingProfit",
+                "biCashFlow",
+                "biAging",
+                "biCapacityVsBillable",
+                "biCommittedWeek",
+                "biUnbilledHours",
+                "biApprovalResponse",
+                "biApprovalRepeat",
+                "biApprovalWait",
+                "biApprovalLock",
+                "biDataQuality",
+              ]}
+            />
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {t("noteProfitNotCompany")} {t("noteDraftSeparate")}
+          </p>
+        </div>
+        <div className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft sm:flex-row sm:flex-wrap sm:items-end">
+          <div className="min-w-0 flex-1 sm:max-w-48">
+            <label htmlFor="bi-from" className="mb-1 block text-sm font-medium">
+              {t("period.from")}
+            </label>
+            <input
+              id="bi-from"
+              type="date"
+              value={draftFrom}
+              disabled
+              className="w-full min-w-0 rounded-lg border border-border bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="min-w-0 flex-1 sm:max-w-48">
+            <label htmlFor="bi-to" className="mb-1 block text-sm font-medium">
+              {t("period.to")}
+            </label>
+            <input
+              id="bi-to"
+              type="date"
+              value={draftTo}
+              disabled
+              className="w-full min-w-0 rounded-lg border border-border bg-white px-3 py-2 text-sm"
+            />
+          </div>
+          <button
+            type="button"
+            disabled
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50"
+          >
+            <Icon name="check" className="h-4 w-4" />
+            {t("period.apply")}
+          </button>
+          <button
+            type="button"
+            disabled
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium opacity-50"
+          >
+            <Icon name="rotate-ccw" className="h-4 w-4" />
+            {t("period.reset")}
+          </button>
+        </div>
+        <SkeletonTabBar count={4} />
+        <SkeletonTabBody />
+      </div>
+    );
   }
 
   const currency = session.agency.base_currency || "USD";

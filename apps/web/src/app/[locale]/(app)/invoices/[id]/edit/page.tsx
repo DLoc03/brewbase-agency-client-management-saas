@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { getInvoice, type Invoice } from "@/lib/invoices/api";
 import { InvoiceForm } from "@/components/invoices/InvoiceForm";
 import { Forbidden } from "@/components/ui/Forbidden";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 export default function EditInvoicePage() {
   const params = useParams();
@@ -47,7 +48,21 @@ export default function EditInvoicePage() {
       });
   }, [id, t, session, canUpdate]);
 
-  if (isLoading) return null;
+  if (isLoading) {
+    // FIX-096 static frame: title immediately, form skeleton.
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">{t("editTitle")}</h1>
+        </div>
+        <div className="space-y-4 rounded-card bg-card shadow-soft p-5">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      </div>
+    );
+  }
   if (!session || !canUpdate || !id || forbidden) {
     return <Forbidden />;
   }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\ApprovalRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -45,12 +46,28 @@ class ApprovalRequestResource extends JsonResource
                         : null,
                     'created_at' => $change->created_at?->toISOString(),
                 ])->values()->all()),
+            // A null title is an auto-created send (FIX-096): the
+            // label is built from is_auto + created_at ("auto
+            // batch, sent on <date>"), never from the batch id.
             'delivery_batch' => $this->whenLoaded('deliveryBatch', fn () => $this->deliveryBatch ? [
                 'id' => $this->deliveryBatch->id,
                 'title' => $this->deliveryBatch->title,
+                'is_auto' => $this->deliveryBatch->title === null,
                 'status' => $this->deliveryBatch->status(),
                 'requests_count' => $this->deliveryBatch->relationLoaded('approvalRequests')
                     ? $this->deliveryBatch->approvalRequests->count()
+                    : null,
+                'approved_count' => $this->deliveryBatch->relationLoaded('approvalRequests')
+                    ? $this->deliveryBatch->approvalRequests
+                        ->where('status', ApprovalRequest::STATUS_APPROVED)->count()
+                    : null,
+                'changes_requested_count' => $this->deliveryBatch->relationLoaded('approvalRequests')
+                    ? $this->deliveryBatch->approvalRequests
+                        ->where('status', ApprovalRequest::STATUS_CHANGES_REQUESTED)->count()
+                    : null,
+                'pending_count' => $this->deliveryBatch->relationLoaded('approvalRequests')
+                    ? $this->deliveryBatch->approvalRequests
+                        ->where('status', ApprovalRequest::STATUS_PENDING)->count()
                     : null,
                 'created_at' => $this->deliveryBatch->created_at?->toISOString(),
             ] : null),

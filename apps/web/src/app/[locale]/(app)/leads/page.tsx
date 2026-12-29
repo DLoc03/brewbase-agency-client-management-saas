@@ -6,7 +6,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
-import { SkeletonCardGrid } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonCardGrid } from "@/components/ui/Skeleton";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { Select } from "@/components/ui/Select";
@@ -209,7 +209,10 @@ export default function LeadsPage() {
           </div>
           <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        {canCreate && (
+        {isLoading ? (
+          // FIX-096: permission-dependent button keeps its slot.
+          <Skeleton className="h-10 w-36 rounded-md" />
+        ) : canCreate && (
           <button
             type="button"
             onClick={() => setShowCreate((v) => !v)}

@@ -134,7 +134,115 @@ export default function OperatingCostsPage() {
     load();
   }, [load]);
 
-  if (isLoading || !session) return <PageSkeleton />;
+  // FIX-096 static frame: filter labels are static text, so the
+  // disabled filter form renders from the first frame (session
+  // gate and data load alike); only summary/table are skeletons.
+  const staticFilterForm = (
+    <div className="flex flex-col gap-3 rounded-card bg-card p-4 shadow-soft sm:flex-row sm:flex-wrap sm:items-end">
+      <div className="min-w-0 flex-1 sm:max-w-44">
+        <label htmlFor="oc-from" className="mb-1 block text-sm font-medium">
+          {t("filters.from")}
+        </label>
+        <input id="oc-from" type="date" value={draft.from ?? ""} disabled className="w-full min-w-0 rounded-lg border border-border bg-white px-3 py-2 text-sm" />
+      </div>
+      <div className="min-w-0 flex-1 sm:max-w-44">
+        <label htmlFor="oc-to" className="mb-1 block text-sm font-medium">
+          {t("filters.to")}
+        </label>
+        <input id="oc-to" type="date" value={draft.to ?? ""} disabled className="w-full min-w-0 rounded-lg border border-border bg-white px-3 py-2 text-sm" />
+      </div>
+      <div className="min-w-0 flex-1 sm:max-w-52">
+        <label htmlFor="oc-filter-category" className="mb-1 block text-sm font-medium">
+          {t("filters.category")}
+        </label>
+        <Select
+          id="oc-filter-category"
+          value={draft.category ?? ""}
+          onValueChange={() => {}}
+          disabled
+          ariaLabel={t("filters.category")}
+          options={[
+            { value: "", label: t("filters.allCategories") },
+            ...OPERATING_CATEGORIES.map((category) => ({
+              value: category,
+              label: t(`categories.${category}`),
+            })),
+          ]}
+        />
+      </div>
+      <div className="min-w-0 flex-1 sm:max-w-44">
+        <label htmlFor="oc-filter-status" className="mb-1 block text-sm font-medium">
+          {t("filters.status")}
+        </label>
+        <Select
+          id="oc-filter-status"
+          value={draft.status ?? "all"}
+          onValueChange={() => {}}
+          disabled
+          ariaLabel={t("filters.status")}
+          options={[
+            { value: "all", label: t("statuses.all") },
+            { value: "active", label: t("statuses.active") },
+            { value: "cancelled", label: t("statuses.cancelled") },
+          ]}
+        />
+      </div>
+      <button type="button" disabled className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50">
+        <Icon name="check" className="h-4 w-4" />
+        {t("filters.apply")}
+      </button>
+      <button type="button" disabled className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium opacity-50">
+        <Icon name="rotate-ccw" className="h-4 w-4" />
+        {t("filters.reset")}
+      </button>
+    </div>
+  );
+
+  if (isLoading || !session) {
+    return (
+      <div className="space-y-4 sm:space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topics={["biOperatingProfit"]} />
+            </div>
+            <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+              {t("subtitle")} {t("ownerOnlyNote")}
+            </p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" disabled className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-white px-4 py-2 text-sm font-medium opacity-50">
+              <Icon name="download" className="h-4 w-4" />
+              {t("actions.exportCsv")}
+            </button>
+            <button type="button" disabled className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50">
+              <Icon name="plus" className="h-4 w-4" />
+              {t("actions.add")}
+            </button>
+          </div>
+        </div>
+        <div className="scrollbar-thin flex gap-2 overflow-x-auto overflow-y-hidden border-b border-slate-100">
+          {(["records", "templates"] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              disabled
+              className={`-mb-px inline-flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${
+                tab === key
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground"
+              }`}
+            >
+              {t(`tabs.${key}`)}
+            </button>
+          ))}
+        </div>
+        {staticFilterForm}
+        <PageSkeleton />
+      </div>
+    );
+  }
   if (!canView || forbidden) return <Forbidden />;
 
   const currency = data?.currency || session.agency.base_currency || "USD";
@@ -279,7 +387,10 @@ export default function OperatingCostsPage() {
       ) : null}
 
       {loading && !data ? (
-        <PageSkeleton />
+        <>
+          {tab === "records" ? staticFilterForm : null}
+          <PageSkeleton />
+        </>
       ) : tab === "records" && data ? (
         <>
           <form

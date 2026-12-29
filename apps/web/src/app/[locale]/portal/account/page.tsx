@@ -23,6 +23,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { PortalGlassCard } from "@/components/portal/PortalGlass";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { changePassword, deleteAvatar, uploadAvatar, usePortalAuth } from "@/lib/portal-auth";
 
 const INPUT_CLASS =
@@ -136,7 +137,65 @@ export default function PortalAccountPage() {
   const [passwordChanged, setPasswordChanged] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
 
-  if (isLoading || !session) return null;
+  if (isLoading || !session) {
+    // FIX-096 static frame: title, section headings and field
+    // labels render immediately; only session values skeleton.
+    return (
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-14 pt-8 sm:px-6 sm:pt-10 lg:px-8" aria-busy="true">
+        <div className="mb-6 min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("title")}</h1>
+          <p className="mt-1 text-sm text-slate-600">{t("subtitle")}</p>
+        </div>
+        <div className="space-y-6">
+          <PortalGlassCard className="min-w-0 p-6 sm:p-7">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("contextTitle")}</h2>
+            <dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
+              {[t("clientLabel"), t("agencyLabel"), t("emailLabel"), t("lastLoginLabel")].map((label) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+                  <dd className="mt-1">
+                    <Skeleton className="h-5 w-40 max-w-full" />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </PortalGlassCard>
+          <PortalGlassCard className="min-w-0 p-6 sm:p-7">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("avatarTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t("avatarHint")}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Skeleton className="h-16 w-16 shrink-0 rounded-full" />
+              <Skeleton className="h-10 w-36 rounded-lg" />
+            </div>
+          </PortalGlassCard>
+          <PortalGlassCard className="min-w-0 p-6 sm:p-7">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("nameTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t("nameHint")}</p>
+            <div className="mt-4 flex max-w-xl flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-sm font-medium text-slate-700">{t("nameLabel")}</span>
+                <Skeleton className="h-[42px] w-full rounded-lg" />
+              </div>
+              <Skeleton className="h-10 w-full rounded-lg sm:w-28" />
+            </div>
+          </PortalGlassCard>
+          <PortalGlassCard className="min-w-0 p-6 sm:p-7">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("passwordTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-600">{t("passwordNote")}</p>
+            <div className="mt-4 flex max-w-xl flex-col gap-3">
+              {[t("currentPasswordLabel"), t("newPasswordLabel")].map((label) => (
+                <div key={label} className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium text-slate-700">{label}</span>
+                  <Skeleton className="h-[42px] w-full rounded-lg" />
+                </div>
+              ))}
+              <Skeleton className="h-10 w-full rounded-lg sm:w-44" />
+            </div>
+          </PortalGlassCard>
+        </div>
+      </main>
+    );
+  }
 
   // Account context (read-only). Client company name comes from the
   // membership block (QA-012/FIX-062: never a top-level client_id).

@@ -66,6 +66,43 @@
       "changesRequestedAt": "Yêu cầu sửa {date}",
       "respondedAt": "Phản hồi {date}"
     },
+    "approvalList": {
+      "subApp": "Agency theo dõi: đợt bị yêu cầu sửa cần sửa và gửi lại trước.",
+      "subPortal": "Khách quyết định: yêu cầu đang chờ, hạn gần nhất trước.",
+      "summary": {
+        "all": "Tất cả",
+        "action": "Cần xử lý",
+        "pending": "Chờ duyệt",
+        "changesRequested": "Yêu cầu chỉnh sửa",
+        "approved": "Đã duyệt"
+      },
+      "searchPlaceholder": "Tìm theo tên yêu cầu…",
+      "batchFilter": "Lọc theo đợt",
+      "batchAll": "Mọi đợt",
+      "legacyGroup": "Chưa có đợt (dữ liệu cũ)",
+      "batchAuto": "Đợt tự động · {date}",
+      "batchAutoNoDate": "Đợt tự động",
+      "sortLabel": "Sắp xếp",
+      "sort": {
+        "priority": "Ưu tiên xử lý trước",
+        "due": "Hạn gần nhất",
+        "newest": "Mới nhất",
+        "oldest": "Cũ nhất"
+      },
+      "viewLabel": "Cách hiển thị",
+      "view": {
+        "group": "Gom theo đợt",
+        "flat": "Danh sách phẳng"
+      },
+      "groupProgress": "{done}/{total} đã duyệt",
+      "groupSent": "Gửi {date}",
+      "noMatch": "Không có yêu cầu nào khớp bộ lọc.",
+      "loadMoreGroups": "Tải thêm đợt ({shown}/{total} đợt)",
+      "loadMoreGroupsPlain": "Tải thêm đợt",
+      "loadMoreItems": "Tải thêm yêu cầu ({shown}/{total})",
+      "loadMoreItemsPlain": "Tải thêm yêu cầu",
+      "loadingMore": "Đang tải thêm…"
+    },
     "approvalDue": {
       "due": "Hạn {date}",
       "dueToday": "Hạn hôm nay",

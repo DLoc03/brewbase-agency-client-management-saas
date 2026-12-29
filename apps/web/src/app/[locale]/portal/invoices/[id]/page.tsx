@@ -7,6 +7,7 @@ import { Link } from "@/i18n/routing";
 import { usePortalAuth } from "@/lib/portal-auth";
 import { useTranslations, useLocale } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { statusBadgeClass } from "@/lib/status-colors";
 import { formatMoney } from "@/lib/currency";
 import {
@@ -101,7 +102,36 @@ export default function PortalInvoiceDetailPage() {
     }
   };
 
-  if (isLoading || loading) return null;
+  if (isLoading || loading) {
+    // FIX-096 static frame: back link anchors the page; invoice
+    // number/amounts are data, so the card stays skeleton.
+    return (
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 pt-4 pb-10 sm:px-6 lg:px-8" aria-busy="true">
+        <Link
+          href="/portal/invoices"
+          className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-[var(--brand-ink)] hover:underline"
+        >
+          <Icon name="chevron-left" className="h-4 w-4" />
+          {t("detail.back")}
+        </Link>
+        <div className="rounded-card bg-white p-4 shadow-soft sm:p-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between mb-4">
+            <div>
+              <Skeleton className="h-8 w-48 max-w-full" />
+              <Skeleton className="mt-2 h-5 w-24 rounded-full" />
+            </div>
+            <div className="mt-4 sm:mt-0">
+              <Skeleton className="h-7 w-32" />
+              <Skeleton className="mt-1 h-4 w-40" />
+            </div>
+          </div>
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="mt-2 h-4 w-5/6" />
+          <Skeleton className="mt-2 h-4 w-2/3" />
+        </div>
+      </main>
+    );
+  }
 
   if (error || !invoice) {
     return (

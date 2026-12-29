@@ -336,7 +336,17 @@ export default function ClientDetailPage() {
     iso ? new Date(iso).toLocaleDateString(locale) : t("portal.never");
 
   if (loading) {
-    return <SkeletonDetailPage />;
+    // FIX-096: title is data, but the static back link anchors
+    // the frame from the first frame.
+    return (
+      <SkeletonDetailPage
+        backLink={
+          <Link href="/clients" className="text-sm font-medium hover:underline">
+            ← {t("actions.back")}
+          </Link>
+        }
+      />
+    );
   }
 
   if (!client) {

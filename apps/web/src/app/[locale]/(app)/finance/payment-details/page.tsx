@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useTranslations } from "next-intl";
 import { Forbidden } from "@/components/ui/Forbidden";
+import { Skeleton } from "@/components/ui/Skeleton";
 import {
   SavedConfirmation,
   useSavedConfirmation,
@@ -38,7 +39,33 @@ export default function PaymentDetailsPage() {
   const canUpdate = perms.includes("agencies.payment-details.update");
   const agencyId = session?.agency.id ?? 0;
 
-  if (isLoading) return null;
+  if (isLoading) {
+    // FIX-096 static frame: title, description and field labels
+    // render immediately; only the inputs skeleton.
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">
+            {t("paymentDetails.title")}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t("paymentDetails.subtitle")}
+          </p>
+        </div>
+        <div className="space-y-4 rounded-card bg-card shadow-soft p-5 max-w-2xl">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[t("paymentDetails.bankName"), t("paymentDetails.bankAccountNumber"), t("paymentDetails.bankAccountHolder"), t("paymentDetails.vietqrPayload")].map((label) => (
+              <div key={label}>
+                <span className={labelCls}>{label}</span>
+                <Skeleton className="h-[38px] w-full rounded-md" />
+              </div>
+            ))}
+          </div>
+          <Skeleton className="h-10 w-32 rounded-md" />
+        </div>
+      </div>
+    );
+  }
   if (!session || !canUpdate) {
     return <Forbidden />;
   }

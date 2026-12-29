@@ -98,7 +98,7 @@ function OverviewSkeleton() {
     <div aria-hidden className="space-y-8">
       <div>
         <Skeleton className="h-9 w-72 max-w-full" />
-        <Skeleton className="mt-3 h-4 w-96 max-w-full" />
+        <Skeleton className="mt-2 h-6 w-96 max-w-full" />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from({ length: 2 }).map((_, i) => (
@@ -233,7 +233,15 @@ export default function PortalDashboardPage() {
     return events.sort((a, b) => b.at - a.at).slice(0, 5);
   }, [data, locale, t, to]);
 
-  if (isLoading) return null;
+  if (isLoading) {
+    // FIX-096: greeting is session data; anchor with the same
+    // overview skeleton frame instead of a blank page.
+    return (
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-14 pt-8 sm:px-6 sm:pt-10 lg:px-8" aria-busy="true">
+        <OverviewSkeleton />
+      </main>
+    );
+  }
   if (!session) return <PortalLanding />;
 
   const projects = data?.projects ?? [];

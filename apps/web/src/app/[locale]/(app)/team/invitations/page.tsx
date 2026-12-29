@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
-import { SkeletonTableCard } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTableCard } from "@/components/ui/Skeleton";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
@@ -139,9 +139,23 @@ export default function InvitationsPage() {
   };
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title/description render immediately;
+    // invite button (permission) and list are skeletons in place.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="teamInvitations" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("invitations")}</p>
+          </div>
+          <Skeleton className="h-10 w-36 rounded-md" />
+        </div>
+        <div className="min-h-[320px]">
+          <SkeletonTableCard rows={6} columns={4} />
+        </div>
       </div>
     );
   }

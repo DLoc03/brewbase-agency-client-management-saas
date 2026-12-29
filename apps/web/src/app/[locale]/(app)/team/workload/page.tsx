@@ -16,7 +16,6 @@ export default function WorkloadPage() {
   const { session, isLoading } = useAuth();
   const router = useRouter();
   const t = useTranslations("Teams");
-  const c = useTranslations("Common");
 
   const [rows, setRows] = useState<WorkloadRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -49,9 +48,35 @@ export default function WorkloadPage() {
   const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title/description render immediately;
+    // only the data table is a skeleton.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">{t("workload.title")}</h1>
+            <HelpHint topic="workloadMetrics" />
+          </div>
+          <p className="text-sm text-muted-foreground">{t("workload.subtitle")}</p>
+        </div>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[40%]", "w-[15%]", "w-[15%]", "w-[15%]", "w-[15%]"]} />
+          </div>
+          <div className="space-y-3 lg:hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} aria-hidden className="flex items-center gap-3 rounded-card bg-card p-4 shadow-soft">
+                <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <Skeleton className="h-4 w-1/2" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+                <Skeleton className="h-10 w-16" />
+                <Skeleton className="h-10 w-16" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

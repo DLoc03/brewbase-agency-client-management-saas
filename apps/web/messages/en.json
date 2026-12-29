@@ -66,6 +66,43 @@
       "changesRequestedAt": "Changes requested {date}",
       "respondedAt": "Responded {date}"
     },
+    "approvalList": {
+      "subApp": "Agency view: batches sent back for changes need fixing and resending first.",
+      "subPortal": "Your decision: pending requests, soonest deadline first.",
+      "summary": {
+        "all": "All",
+        "action": "Needs action",
+        "pending": "Pending",
+        "changesRequested": "Changes requested",
+        "approved": "Approved"
+      },
+      "searchPlaceholder": "Search by request name…",
+      "batchFilter": "Filter by batch",
+      "batchAll": "All batches",
+      "legacyGroup": "No batch (older requests)",
+      "batchAuto": "Automatic batch · {date}",
+      "batchAutoNoDate": "Automatic batch",
+      "sortLabel": "Sort",
+      "sort": {
+        "priority": "Needs action first",
+        "due": "Soonest deadline",
+        "newest": "Newest",
+        "oldest": "Oldest"
+      },
+      "viewLabel": "View",
+      "view": {
+        "group": "Group by batch",
+        "flat": "Flat list"
+      },
+      "groupProgress": "{done}/{total} approved",
+      "groupSent": "Sent {date}",
+      "noMatch": "No requests match the current filters.",
+      "loadMoreGroups": "Load more batches ({shown}/{total} batches)",
+      "loadMoreGroupsPlain": "Load more batches",
+      "loadMoreItems": "Load more requests ({shown}/{total})",
+      "loadMoreItemsPlain": "Load more requests",
+      "loadingMore": "Loading more…"
+    },
     "approvalDue": {
       "due": "Due {date}",
       "dueToday": "Due today",

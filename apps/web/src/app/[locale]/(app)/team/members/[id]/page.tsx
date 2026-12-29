@@ -204,7 +204,14 @@ export default function MemberDetailPage() {
 
   if (isLoading || !session) {
     return (
-      <SkeletonDetailPage />
+      <SkeletonDetailPage
+        backLink={(
+          <button type="button" onClick={() => router.push("/team/members")} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <Icon name="chevron-left" className="h-4 w-4" />
+            {t("actions.back")}
+          </button>
+        )}
+      />
     );
   }
 
@@ -218,7 +225,14 @@ export default function MemberDetailPage() {
       );
     }
     return (
-      <SkeletonDetailPage />
+      <SkeletonDetailPage
+        backLink={(
+          <button type="button" onClick={() => router.push("/team/members")} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <Icon name="chevron-left" className="h-4 w-4" />
+            {t("actions.back")}
+          </button>
+        )}
+      />
     );
   }
 

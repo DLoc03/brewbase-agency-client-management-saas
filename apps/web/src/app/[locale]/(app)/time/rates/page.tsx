@@ -27,7 +27,6 @@ export default function MemberRatesPage() {
   const locale = useLocale();
   const t = useTranslations("Time");
   const teams = useTranslations("Teams");
-  const c = useTranslations("Common");
 
   const [rows, setRows] = useState<MemberRate[]>([]);
   const [currency, setCurrency] = useState("");
@@ -66,9 +65,36 @@ export default function MemberRatesPage() {
   const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title and currency-free description
+    // render immediately; only the rows are a skeleton.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">{t("rates.title")}</h1>
+            <HelpHint topic="memberRates" />
+          </div>
+          <p className="text-sm text-muted-foreground">{t("rates.subtitleNoCurrency")}</p>
+        </div>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[28%]", "w-[20%]", "w-[20%]", "w-[16%]", "w-[16%]"]} />
+          </div>
+          <div className="space-y-3 lg:hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} aria-hidden className="rounded-card bg-card p-4 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </div>
+                  <Skeleton className="h-8 w-16" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

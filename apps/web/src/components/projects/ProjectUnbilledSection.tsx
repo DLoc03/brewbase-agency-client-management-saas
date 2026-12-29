@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/routing";
 import { Icon } from "@/components/shell/Icon";
+import { Avatar } from "@/components/ui/Avatar";
 import { HelpHint } from "@/components/ui/HelpHint";
 import { Skeleton, useColdSkeleton } from "@/components/ui/Skeleton";
 import { formatMoney } from "@/lib/currency";
@@ -122,7 +123,7 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
       </span>
       <span className="min-w-0">
         <span className="block truncate text-xs text-muted-foreground">{label}</span>
-        <span className="block truncate text-lg font-semibold tabular-nums">{value}</span>
+        <span className="block truncate text-base font-semibold tabular-nums">{value}</span>
       </span>
     </div>
   );
@@ -171,14 +172,14 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
   };
 
   return (
-    <section className="rounded-card bg-card p-6 text-card-foreground shadow-soft">
+    <section className="rounded-card bg-card p-6 text-sm text-card-foreground shadow-soft">
       <div className="mb-1 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="text-lg font-semibold">{t("billing.title")}</h2>
+            <h2 className="text-base font-semibold">{t("billing.title")}</h2>
             <HelpHint topic="unbilledBilling" />
           </div>
-          <p className="text-sm text-muted-foreground">{t("billing.description")}</p>
+          <p className="text-[13px] text-muted-foreground">{t("billing.description")}</p>
         </div>
         {data && !isEmpty && (
           <button
@@ -262,8 +263,11 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
                 <ul className="mt-2 space-y-1 pl-6">
                   {data.missing_rate_entries.map((e) => (
                     <li key={e.id} className="flex min-w-0 items-center justify-between gap-3">
-                      <span className="min-w-0 truncate">
-                        {e.member_name ?? "—"} · {dateFmt(e.started_at)}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <Avatar name={e.member_name ?? "?"} seed={e.membership_id} surface="app" className="h-5 w-5 shrink-0 text-[9px]" />
+                        <span className="truncate">
+                          <span className="font-medium">{e.member_name ?? "—"}</span> · {dateFmt(e.started_at)}
+                        </span>
                       </span>
                       <span className="shrink-0 tabular-nums">
                         {formatMinutes(e.duration_minutes)}
@@ -307,7 +311,8 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
                             }
                             className="h-4 w-4 shrink-0 accent-violet-600"
                           />
-                          <span className="min-w-0 flex-1 truncate font-medium">
+                          <Avatar name={group.member_name ?? "?"} seed={group.membership_id} surface="app" className="h-6 w-6 shrink-0 text-[10px]" />
+                          <span className="min-w-0 flex-1 truncate text-sm font-medium">
                             {group.member_name ?? "—"}
                           </span>
                           <span className="hidden shrink-0 text-sm tabular-nums text-muted-foreground sm:block">
@@ -318,7 +323,7 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
                             {fmt(group.amount)}
                           </span>
                         </label>
-                        <ul className="mt-2 space-y-1 pl-7">
+                        <ul className="mt-2 space-y-1 pl-7 sm:pl-16">
                           {group.entries.map((entry) => (
                             <li key={entry.id}>
                               <label className="flex cursor-pointer items-center gap-3 text-sm">
@@ -379,7 +384,7 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
                           className="h-4 w-4 shrink-0 accent-violet-600"
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium" title={expense.description}>
+                          <span className="block truncate text-sm font-medium" title={expense.description}>
                             {expense.description}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
@@ -413,11 +418,11 @@ export function ProjectUnbilledSection({ projectId }: { projectId: number }) {
             role="dialog"
             aria-modal="true"
             aria-label={t("billing.dialog.title")}
-            className="scrollbar-thin relative max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 shadow-soft-lg"
+            className="scrollbar-thin relative max-h-[calc(100dvh-2rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl bg-white p-6 text-sm shadow-soft-lg"
             onClick={(e) => e.stopPropagation()}
           >
             <div>
-              <h3 className="text-lg font-semibold">{t("billing.dialog.title")}</h3>
+              <h3 className="text-base font-semibold">{t("billing.dialog.title")}</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 {t("billing.dialog.description", {
                   client: data.client.name ?? "—",

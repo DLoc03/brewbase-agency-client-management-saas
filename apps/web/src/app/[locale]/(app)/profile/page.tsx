@@ -193,11 +193,18 @@ export default function ProfilePage() {
 
   if (showSkeleton) {
     return (
-      <div className="max-w-2xl space-y-6 p-4 md:p-6">
-        <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-4 w-72" />
+      <div className="max-w-2xl space-y-6 p-4 md:p-6" aria-busy="true">
+        {/* FIX-096 static frame: title/description and section
+            heading as real text from the first frame. */}
+        <div>
+          <h1 className="text-xl font-semibold">{t("title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
         <div className="space-y-4 rounded-card bg-card shadow-soft p-6">
-          <Skeleton className="h-5 w-40" />
+          <div>
+            <h2 className="text-lg font-medium">{t("avatar.title")}</h2>
+            <p className="text-sm text-muted-foreground">{t("avatar.hint")}</p>
+          </div>
           <Skeleton className="h-10 w-full" />
           <Skeleton className="h-10 w-full" />
         </div>

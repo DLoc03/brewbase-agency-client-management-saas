@@ -608,6 +608,9 @@ Route::prefix('v1/portal')->middleware(['auth:sanctum', 'ability:portal', 'tenan
     Route::delete('/projects/{projectId}/files/{fileId}/comments/{commentId}', [PortalCommentController::class, 'destroyForFile']);
 
     Route::get('/projects/{projectId}/approvals', [PortalApprovalController::class, 'index']);
+    // FIX-096: batch list for the Portal batch filter, scoped to
+    // the membership's client record like every Portal project.
+    Route::get('/projects/{projectId}/delivery-batches', [PortalApprovalController::class, 'batches']);
     Route::post('/projects/{projectId}/approvals/{approvalId}/respond', [PortalApprovalController::class, 'respond']);
     Route::get('/projects/{projectId}/approvals/{approvalId}/record.pdf', [PortalApprovalController::class, 'record']);
 

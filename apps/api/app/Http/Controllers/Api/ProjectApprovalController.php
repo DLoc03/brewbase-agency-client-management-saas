@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Exceptions\ApiException;
+use App\Http\Controllers\Api\Concerns\ListsProjectApprovals;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Portal\StoreApprovalRequest;
 use App\Http\Resources\ApprovalRequestResource;
@@ -13,7 +14,6 @@ use App\Models\Project;
 use App\Support\ApprovalRecordPdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -34,19 +34,19 @@ use Illuminate\Support\Facades\DB;
  */
 class ProjectApprovalController extends Controller
 {
-    public function index(Request $request, Project $project): AnonymousResourceCollection
+    use ListsProjectApprovals;
+
+    /**
+     * Filterable/searchable/sortable list with summary counts and
+     * optional batch grouping — see ListsProjectApprovals for the
+     * contract. Workspace priority puts what the agency must act
+     * on first: sent back, then overdue pending.
+     */
+    public function index(Request $request, Project $project): JsonResponse
     {
         abort_unless($project->isVisibleTo($request->user()), 404);
 
-        $approvals = $project->approvalRequests()
-            ->with(ApprovalRequest::RESOURCE_RELATIONS)
-            // Pending first (what still needs the client), then
-            // newest — same order the Portal list already uses.
-            ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [ApprovalRequest::STATUS_PENDING])
-            ->latest()
-            ->paginate(min($request->integer('per_page', 15), 100));
-
-        return ApprovalRequestResource::collection($approvals);
+        return $this->approvalListResponse($request, $project, self::SIDE_WORKSPACE);
     }
 
     /** Delivery batches of the project, newest first, with status. */
@@ -54,24 +54,7 @@ class ProjectApprovalController extends Controller
     {
         abort_unless($project->isVisibleTo($request->user()), 404);
 
-        $batches = $project->deliveryBatches()
-            ->with('approvalRequests:id,delivery_batch_id,status')
-            ->latest()->orderByDesc('id')
-            ->limit(100)->get();
-
-        return response()->json(['data' => $batches->map(fn (DeliveryBatch $batch) => [
-            'id' => $batch->id,
-            'title' => $batch->title,
-            'status' => $batch->status(),
-            'requests_count' => $batch->approvalRequests->count(),
-            'approved_count' => $batch->approvalRequests
-                ->where('status', ApprovalRequest::STATUS_APPROVED)->count(),
-            'changes_requested_count' => $batch->approvalRequests
-                ->where('status', ApprovalRequest::STATUS_CHANGES_REQUESTED)->count(),
-            'pending_count' => $batch->approvalRequests
-                ->where('status', ApprovalRequest::STATUS_PENDING)->count(),
-            'created_at' => $batch->created_at?->toISOString(),
-        ])->values()->all()]);
+        return $this->deliveryBatchListResponse($request, $project);
     }
 
     /** Create a named delivery batch ahead of sending into it. */
@@ -91,6 +74,7 @@ class ProjectApprovalController extends Controller
         return response()->json(['data' => [
             'id' => $batch->id,
             'title' => $batch->title,
+            'is_auto' => $batch->title === null,
             'status' => DeliveryBatch::STATUS_PENDING,
             'requests_count' => 0,
             'approved_count' => 0,

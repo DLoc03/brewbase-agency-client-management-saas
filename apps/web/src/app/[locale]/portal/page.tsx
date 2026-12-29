@@ -233,7 +233,15 @@ export default function PortalDashboardPage() {
     return events.sort((a, b) => b.at - a.at).slice(0, 5);
   }, [data, locale, t, to]);
 
-  if (isLoading) return null;
+  if (isLoading) {
+    // FIX-096: greeting is session data; anchor with the same
+    // overview skeleton frame instead of a blank page.
+    return (
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-14 pt-8 sm:px-6 sm:pt-10 lg:px-8" aria-busy="true">
+        <OverviewSkeleton />
+      </main>
+    );
+  }
   if (!session) return <PortalLanding />;
 
   const projects = data?.projects ?? [];

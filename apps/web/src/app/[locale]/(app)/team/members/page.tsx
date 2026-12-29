@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
 import { Avatar } from "@/components/ui/Avatar";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
-import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { Select } from "@/components/ui/Select";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { listUsersPage, listTeams } from "@/lib/team/api";
@@ -20,7 +20,6 @@ export default function MembersPage() {
   const { session, isLoading } = useAuth();
   const router = useRouter();
   const t = useTranslations("Teams");
-  const c = useTranslations("Common");
 
   const [users, setUsers] = useState<DirectoryUser[]>([]);
   const [teams, setTeams] = useState<{ id: number; name: string }[]>([]);
@@ -86,9 +85,63 @@ export default function MembersPage() {
   const canManage = !!session?.user.permissions.includes("users.update");
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title/description and filter labels
+    // render immediately (disabled, static options only); the
+    // invite button (permission) and list are skeletons in place.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("members")}</p>
+          </div>
+          <Skeleton className="h-10 w-36 rounded-md" />
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <input
+            type="search"
+            placeholder={t("filters.search")}
+            value={q}
+            disabled
+            className="min-w-[180px] flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm"
+          />
+          <Select
+            value={role}
+            onValueChange={setRole}
+            disabled
+            options={[
+              { value: "", label: `${t("filters.all")} ${t("filters.role")}` },
+              ...ROLE_KEYS.map((r) => ({ value: r, label: t(`roles.${r}`) })),
+            ]}
+            className="w-[190px] max-w-full"
+          />
+          <Select
+            value={teamId}
+            onValueChange={setTeamId}
+            disabled
+            options={[{ value: "", label: `${t("filters.all")} ${t("filters.team")}` }]}
+            className="w-[190px] max-w-full"
+          />
+          <Select
+            value={status}
+            onValueChange={setStatus}
+            disabled
+            options={[
+              { value: "", label: `${t("filters.all")} ${t("filters.status")}` },
+              { value: "active", label: t("filters.active") },
+              { value: "inactive", label: t("filters.inactive") },
+            ]}
+            className="w-[190px] max-w-full"
+          />
+        </div>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[28%]", "w-[27%]", "w-[15%]", "w-[18%]", "w-[12%]"]} />
+          </div>
+          <div className="lg:hidden">
+            <SkeletonCardGrid variant="lg3" />
+          </div>
+        </div>
       </div>
     );
   }

@@ -10,7 +10,7 @@ import { HelpHint } from "@/components/ui/HelpHint";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
-import { Skeleton, SkeletonTableCard, useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTabBar, SkeletonTableCard, useColdSkeleton } from "@/components/ui/Skeleton";
 import {
   getRevenueReport,
   revenueExportUrl,
@@ -35,11 +35,21 @@ function permissionFor(tab: TabKey): string {
 }
 
 export default function ReportsPageWrapper() {
+  const t = useTranslations("Reports");
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[60vh] items-center justify-center">
-          <p className="text-sm text-muted-foreground">…</p>
+        // FIX-096 static frame even before the page mounts.
+        <div className="space-y-6" aria-busy="true">
+          <div>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="reportsMetrics" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          </div>
+          <SkeletonTabBar count={3} />
+          <SkeletonTableCard rows={6} columns={3} />
         </div>
       }
     >
@@ -88,9 +98,49 @@ function ReportsPage() {
   }, [session, allowedTabs, activeTab, requested]);
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title/description and the default
+    // tab's period filter labels render immediately (disabled);
+    // allowed tabs are permission-dependent, so the tab bar is a
+    // same-height skeleton and the body a table skeleton.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+            <HelpHint topic="reportsMetrics" />
+          </div>
+          <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+        </div>
+        <SkeletonTabBar count={3} />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-card bg-card p-4 shadow-soft">
+            <div>
+              <label className="mb-1 block text-sm font-medium">{t("revenue.from")}</label>
+              <input
+                type="date"
+                disabled
+                className="rounded-md border border-border bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm font-medium">{t("revenue.to")}</label>
+              <input
+                type="date"
+                disabled
+                className="rounded-md border border-border bg-white px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="button"
+              disabled
+              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50"
+            >
+              <Icon name="check" className="h-4 w-4" />
+              {t("revenue.apply")}
+            </button>
+          </div>
+          <SkeletonTableCard rows={6} columns={3} />
+        </div>
       </div>
     );
   }

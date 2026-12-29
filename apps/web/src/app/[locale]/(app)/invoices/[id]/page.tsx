@@ -264,8 +264,16 @@ export default function InvoiceDetailPage() {
   };
 
   if ((authLoading || loading) && !invoice) {
+    // FIX-096: invoice number is data; static back link anchors.
     return (
-      <SkeletonDetailPage />
+      <SkeletonDetailPage
+        backLink={(
+          <button type="button" onClick={() => router.push("/invoices")} className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+            <Icon name="chevron-left" className="h-4 w-4" />
+            {t("actions.back")}
+          </button>
+        )}
+      />
     );
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Skeleton loading system (DEC-021, UI_GUIDELINES section 9).
@@ -9,6 +9,16 @@ import { useEffect, useRef, useState } from "react";
  * same heights, so data swaps in without layout shift. The pulse
  * animation only runs under motion-safe, so users who prefer
  * reduced motion get a static skeleton (DEC-021).
+ *
+ * FIX-096 static-frame rule: the page frame that does not depend
+ * on the session or on API data (title, description, filter
+ * labels, back link, section headings) renders as real text from
+ * the first frame — translations are available synchronously, so
+ * it must never wait behind the `isLoading || !session` gate.
+ * Only data regions and permission-dependent controls (create
+ * buttons, allowed tabs) get a same-geometry skeleton in place.
+ * A whole-page skeleton / centred "loading" text behind the
+ * session gate pushes the real header down when data arrives.
  */
 export function Skeleton({ className = "" }: { className?: string }) {
   return <div aria-hidden className={`motion-safe:animate-pulse rounded bg-muted ${className}`} />;
@@ -140,12 +150,27 @@ export function SkeletonTabBody() {
   );
 }
 
-/** Twin of a detail page: back link, title, meta line, stats, sections. */
-export function SkeletonDetailPage() {
+/** Twin of a permission-dependent tab bar (labels wait for the
+ * session, so only same-height pills show; the border row and
+ * height match the real tabs so nothing below moves). */
+export function SkeletonTabBar({ count = 3 }: { count?: number }) {
   return (
-    <div aria-hidden className="space-y-6">
+    <div aria-hidden className="flex h-9 items-center gap-2 border-b border-slate-100">
+      {Array.from({ length: count }).map((_, i) => (
+        <Skeleton key={i} className="h-4 w-24" />
+      ))}
+    </div>
+  );
+}
+
+/** Twin of a detail page: back link, title, meta line, stats, sections.
+ * Pass `backLink` to render the static back link as real text from
+ * the first frame instead of a grey bar (FIX-096). */
+export function SkeletonDetailPage({ backLink }: { backLink?: ReactNode }) {
+  return (
+    <div className="space-y-6">
       <div className="space-y-2">
-        <Skeleton className="h-4 w-32" />
+        {backLink ?? <Skeleton className="h-4 w-32" />}
         <Skeleton className="h-7 w-72 max-w-full" />
         <Skeleton className="h-4 w-48" />
       </div>

@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/ui/PasswordInput";
 import { usePlatformAuth } from "@/lib/platform";
 import { clientPlatformChangePassword, uploadPlatformAvatar, deletePlatformAvatar } from "@/lib/platform";
 import { AvatarUpload } from "@/components/ui/AvatarUpload";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 const INPUT_CLASS =
   "rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-red-800 focus:ring-2 focus:ring-red-100 disabled:opacity-60";
@@ -32,7 +33,54 @@ export default function PlatformAccountPage() {
   const savedTimers = useRef<{ hide?: ReturnType<typeof setTimeout> }>({});
   useEffect(() => () => clearTimeout(savedTimers.current.hide), []);
 
-  if (isLoading || !session) return null;
+  if (isLoading || !session) {
+    // FIX-096 static frame: title, section headings and field
+    // labels render immediately; only session values skeleton.
+    return (
+      <div className="w-full min-w-0 px-6 py-8" aria-busy="true">
+        <div className="mb-6 min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t("title")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t("subtitle")}</p>
+        </div>
+        <div className="space-y-6">
+          <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("profileTitle")}</h2>
+            <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+              {[t("nameLabel"), t("emailLabel"), t("roleLabel")].map((label) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+                  <dd className="mt-1">
+                    <Skeleton className="h-5 w-40 max-w-full" />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("avatarTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("avatarHint")}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <Skeleton className="h-16 w-16 shrink-0 rounded-full" />
+              <Skeleton className="h-10 w-36 rounded-lg" />
+            </div>
+          </section>
+          <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">{t("changePasswordTitle")}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t("passwordNote")}</p>
+            <div className="mt-4 flex flex-col gap-3">
+              {[t("currentPasswordLabel"), t("newPasswordLabel")].map((label) => (
+                <div key={label} className="flex flex-col gap-1.5">
+                  <span className="text-sm font-medium text-slate-700">{label}</span>
+                  <Skeleton className="h-[42px] w-full rounded-lg" />
+                </div>
+              ))}
+              <Skeleton className="h-10 w-full rounded-lg sm:w-44" />
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   const name = session.platformUser.name ?? "";
   const email = session.platformUser.email ?? "";

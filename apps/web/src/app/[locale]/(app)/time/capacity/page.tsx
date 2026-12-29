@@ -31,7 +31,6 @@ export default function CapacityPage() {
   const locale = useLocale();
   const t = useTranslations("Time");
   const teams = useTranslations("Teams");
-  const c = useTranslations("Common");
 
   const [data, setData] = useState<CapacityResponse | null>(null);
   const [weekAnchor, setWeekAnchor] = useState<string | undefined>(undefined);
@@ -67,9 +66,71 @@ export default function CapacityPage() {
   const showSkeleton = useColdSkeleton(loading && !hasLoaded);
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title, description, week navigation
+    // and stat labels render immediately (disabled); week range,
+    // stat values and rows are skeletons in place.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("capacity.title")}</h1>
+              <HelpHint topic="capacity" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("capacity.subtitle")}</p>
+            <Skeleton className="mt-1 h-5 w-56 max-w-full" />
+          </div>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <button type="button" disabled className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-border bg-white px-3 py-2 text-sm font-medium opacity-50 sm:flex-none">
+              <Icon name="chevron-left" className="h-4 w-4" />
+              {t("capacity.prevWeek")}
+            </button>
+            <button type="button" disabled className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-border bg-white px-3 py-2 text-sm font-medium opacity-50 sm:flex-none">
+              {t("capacity.thisWeek")}
+            </button>
+            <button type="button" disabled className="inline-flex flex-1 items-center justify-center gap-1 rounded-md border border-border bg-white px-3 py-2 text-sm font-medium opacity-50 sm:flex-none">
+              {t("capacity.nextWeek")}
+              <Icon name="chevron-left" className="h-4 w-4 rotate-180" />
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          {([
+            ["users", t("capacity.stats.members")],
+            ["clock", t("capacity.stats.logged")],
+            ["alert-triangle", t("capacity.stats.overloaded")],
+            ["clock", t("capacity.stats.pending")],
+          ] as const).map(([icon, label]) => (
+            <div key={label} className="flex items-center gap-3 rounded-card bg-card px-4 py-3 text-card-foreground shadow-soft">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
+                <Icon name={icon} className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate text-xs text-muted-foreground">{label}</span>
+                <Skeleton className="mt-0.5 h-7 w-16" />
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[24%]", "w-[12%]", "w-[14%]", "w-[14%]", "w-[22%]", "w-[14%]"]} />
+          </div>
+          <div className="space-y-3 lg:hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} aria-hidden className="rounded-card bg-card p-4 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </div>
+                  <Skeleton className="h-8 w-16" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

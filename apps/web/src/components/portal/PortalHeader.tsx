@@ -192,7 +192,7 @@ function AgencyBlock() {
             aria-haspopup="menu"
             aria-expanded={open}
             aria-label={t("header.switchAgency")}
-            className="flex max-w-[220px] items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-900 shadow-soft-sm transition-colors hover:bg-slate-50 sm:max-w-[280px]"
+            className="flex max-w-[220px] items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium text-slate-900 transition-colors hover:bg-slate-50 sm:max-w-[280px]"
           >
             <span className="min-w-0 text-left">
               <span className="block truncate leading-tight">{agencyName}</span>
@@ -245,7 +245,7 @@ function AgencyBlock() {
         </div>
       ) : (
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold leading-tight text-slate-900">
+          <span className="block truncate text-sm font-medium leading-tight text-slate-900">
             {agencyName}
           </span>
           <span className="block truncate text-xs leading-tight text-slate-500">

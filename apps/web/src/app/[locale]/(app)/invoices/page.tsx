@@ -11,7 +11,7 @@ import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Forbidden } from "@/components/ui/Forbidden";
-import { useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonTableCard, useColdSkeleton } from "@/components/ui/Skeleton";
 import { Pagination } from "@/components/ui/Pagination";
 import {
   listInvoicesPage,
@@ -309,7 +309,67 @@ export default function InvoicesPage() {
   const fmtMoney = (value: string | number | null | undefined) =>
     formatMoney(value, currency, locale) || "0";
 
-  if (!session) return null;
+  if (!session) {
+    // FIX-096 static frame: title, description and filter labels
+    // render immediately (disabled, static options only);
+    // permission buttons and rows are skeletons in place.
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="invoiceFlow" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Skeleton className="h-10 w-40 rounded-md" />
+            <Skeleton className="h-10 w-44 rounded-md" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <input
+            type="search"
+            placeholder={t("filters.search")}
+            value={q}
+            disabled
+            className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:min-w-[180px] sm:flex-1"
+          />
+          <Select
+            value={status}
+            onValueChange={(v) => setStatus(v as InvoiceStatus | "")}
+            disabled
+            options={[
+              { value: "", label: `${t("filters.all")} ${t("filters.status")}` },
+              ...INVOICE_STATUSES.map((s) => ({
+                value: s,
+                label: t(`statuses.${s}`),
+              })),
+            ]}
+            className="w-full max-w-full sm:w-[170px]"
+          />
+          <Select
+            value={clientId}
+            onValueChange={setClientId}
+            disabled
+            options={[{ value: "", label: `${t("filters.all")} ${t("filters.customer")}` }]}
+            className="w-full max-w-full sm:w-[170px]"
+          />
+          <Select
+            value={projectId}
+            onValueChange={setProjectId}
+            disabled
+            options={[{ value: "", label: `${t("filters.all")} ${t("filters.project")}` }]}
+            className="w-full max-w-full sm:w-[170px]"
+          />
+        </div>
+        <div className="min-h-[320px]">
+          <SkeletonTableCard rows={8} columns={6} />
+        </div>
+      </div>
+    );
+  }
   if (!canView || forbidden) {
     return <Forbidden />;
   }

@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useRouter } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
 import { Icon } from "@/components/shell/Icon";
-import { SkeletonCardGrid } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonCardGrid } from "@/components/ui/Skeleton";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import { listTeams, listTeamsPage, createTeam, deleteTeam, listUsers } from "@/lib/team/api";
 import { Pagination } from "@/components/ui/Pagination";
@@ -19,7 +19,6 @@ export default function TeamsPage() {
   const router = useRouter();
   const t = useTranslations("Teams");
   const confirmAction = useConfirm();
-  const c = useTranslations("Common");
 
   const [teams, setTeams] = useState<Team[]>([]);
   const [page, setPage] = useState(1);
@@ -98,9 +97,20 @@ export default function TeamsPage() {
   };
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title/description render immediately;
+    // create button (permission) and grid are skeletons in place.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+            <p className="text-sm text-muted-foreground">{t("teams")}</p>
+          </div>
+          <Skeleton className="h-10 w-36 rounded-md" />
+        </div>
+        <div className="min-h-[320px]">
+          <SkeletonCardGrid count={6} />
+        </div>
       </div>
     );
   }

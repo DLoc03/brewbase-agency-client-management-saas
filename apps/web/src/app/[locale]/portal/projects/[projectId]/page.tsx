@@ -29,10 +29,18 @@ import { ApprovalDates } from "@/components/projects/ApprovalDates";
 import { ApprovalBatchHistory, type ApprovalBatchHistoryData } from "@/components/projects/ApprovalBatchHistory";
 import { ApprovalRecordButton } from "@/components/projects/ApprovalRecordButton";
 import {
+  APPROVAL_LIST_PER_PAGE,
+  approvalListQueryString,
+  mergeApprovalItems,
+  parseApprovalListResponse,
   portalApprovalCommentErrorKey,
   portalApprovalResponseError,
   sortApprovalsByDue,
+  type ApprovalBatchFields,
+  type ApprovalCounts,
+  type ApprovalListQuery,
 } from "@/lib/projects/approvals";
+import { ApprovalList } from "@/components/projects/ApprovalList";
 import { HelpHint } from "@/components/ui/HelpHint";
 
 /**
@@ -146,12 +154,12 @@ function approvalTone(status: string): StatusTone {
   }
 }
 
-function DetailSkeleton() {
+function DetailSkeleton({ staticBreadcrumb = false }: { staticBreadcrumb?: boolean }) {
   // FE-038 Part 3 §9: geometric twin of the new structure — breadcrumb,
   // header card with phase strip, tab row, two-column tab body.
   return (
     <div aria-hidden className="space-y-6">
-      <Skeleton className="h-4 w-44" />
+      {staticBreadcrumb ? null : <Skeleton className="h-4 w-44" />}
       <PortalCard className="p-5 sm:p-6">
         <Skeleton className="h-8 w-2/3 max-w-full" />
         <Skeleton className="mt-3 h-4 w-1/2" />
@@ -196,8 +204,25 @@ function DetailSkeleton() {
 
 export default function PortalProjectDetailPage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = use(params);
+  const td = useTranslations("Portal.detail");
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        // FIX-096 static frame even before the page mounts.
+        <main className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-14 pt-6 sm:px-6 lg:px-8" aria-busy="true">
+          <nav aria-label="breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-slate-500">
+            <Link href="/portal" className="shrink-0 transition-colors hover:text-slate-900">
+              {td("breadcrumbProjects")}
+            </Link>
+            <span aria-hidden>/</span>
+            <Skeleton className="h-4 w-40 max-w-full" />
+          </nav>
+          <div className="mt-4">
+            <DetailSkeleton staticBreadcrumb />
+          </div>
+        </main>
+      }
+    >
       <ProjectDetail projectId={projectId} />
     </Suspense>
   );
@@ -233,6 +258,17 @@ function ProjectDetail({ projectId }: { projectId: string }) {
 
   const [files, setFiles] = useState<PortalFile[]>([]);
   const [approvals, setApprovals] = useState<PortalApproval[]>([]);
+  // FIX-096: approval list summary/batches/pagination from the API
+  // when it returns them; client-side derivation otherwise.
+  const [approvalCounts, setApprovalCounts] = useState<ApprovalCounts | null>(null);
+  const [approvalBatches, setApprovalBatches] = useState<ApprovalBatchFields[]>([]);
+  const [approvalHasMore, setApprovalHasMore] = useState(false);
+  const [approvalLoadingMore, setApprovalLoadingMore] = useState(false);
+  const approvalQueryRef = useRef<ApprovalListQuery>({
+    filter: "all", batchId: "all", search: "", sort: "priority",
+    page: 1, perPage: APPROVAL_LIST_PER_PAGE,
+  });
+  const approvalPageRef = useRef(1);
   const [respondingId, setRespondingId] = useState<number | null>(null);
   // Per-request state: several pending approvals render side by
   // side, so a shared comment/error would mirror one request's
@@ -267,6 +303,47 @@ function ProjectDetail({ projectId }: { projectId: string }) {
     return () => { cancelled = true; };
   }, [session, projectId]);
 
+  // FIX-096: fetch one approvals page with the list contract
+  // (status/delivery_batch_id/search/sort/page/per_page), union-
+  // merging into the loaded items so the overview card,
+  // deliverables and pending badge never lose rows. A 400/422
+  // (backend not taking the new params yet) retries bare.
+  const fetchApprovals = async (query: ApprovalListQuery, append: boolean) => {
+    const page = append ? approvalPageRef.current + 1 : 1;
+    const q = { ...query, page };
+    approvalQueryRef.current = q;
+    if (append) setApprovalLoadingMore(true);
+    try {
+      let url = `/api/portal/projects/${projectId}/approvals?${approvalListQueryString(q)}`;
+      let res = await fetch(url, { headers: { Accept: "application/json" } });
+      expireSessionIfUnauthorized("portal", res.status, url);
+      if (!res.ok && (res.status === 400 || res.status === 422)) {
+        url = `/api/portal/projects/${projectId}/approvals?per_page=${q.perPage}&page=${page}`;
+        res = await fetch(url, { headers: { Accept: "application/json" } });
+        expireSessionIfUnauthorized("portal", res.status, url);
+      }
+      if (!res.ok) return;
+      const parsed = parseApprovalListResponse<PortalApproval>(await res.json(), page);
+      approvalPageRef.current = parsed.page;
+      setApprovals((prev) => mergeApprovalItems(prev, parsed.items));
+      if (parsed.counts) setApprovalCounts(parsed.counts);
+      if (parsed.batches.length > 0) {
+        setApprovalBatches((prev) => {
+          const byId = new Map(prev.map((b) => [b.id, b]));
+          for (const batch of parsed.batches) {
+            byId.set(batch.id, { ...byId.get(batch.id), ...batch });
+          }
+          return [...byId.values()];
+        });
+      }
+      setApprovalHasMore(parsed.hasMore);
+    } catch {
+      // Keep the loaded list; the toolbar still filters client-side.
+    } finally {
+      if (append) setApprovalLoadingMore(false);
+    }
+  };
+
   useEffect(() => {
     if (!session || !project) return;
     let cancelled = false;
@@ -276,11 +353,7 @@ function ProjectDetail({ projectId }: { projectId: string }) {
         expireSessionIfUnauthorized("portal", res.status, `/api/portal/projects/${projectId}/files?per_page=100`);
         if (res.ok) { const b = await res.json(); if (!cancelled) setFiles(b.data || []); }
       } catch {}
-      try {
-        const res = await fetch(`/api/portal/projects/${projectId}/approvals?per_page=100`, { headers: { Accept: "application/json" } });
-        expireSessionIfUnauthorized("portal", res.status, `/api/portal/projects/${projectId}/approvals?per_page=100`);
-        if (res.ok) { const b = await res.json(); if (!cancelled) setApprovals(b.data || []); }
-      } catch {}
+      if (!cancelled) void fetchApprovals(approvalQueryRef.current, false);
       try {
         const res = await fetch(`/api/portal/projects/${projectId}/history?per_page=100`, { headers: { Accept: "application/json" } });
         expireSessionIfUnauthorized("portal", res.status, `/api/portal/projects/${projectId}/history?per_page=100`);
@@ -366,14 +439,26 @@ function ProjectDetail({ projectId }: { projectId: string }) {
           setApprovalFormErrors((prev) => ({ ...prev, [approvalId]: t(mapped.key) }));
         }
         if (mapped.key === "alreadyResponded") {
-          const r = await fetch(`/api/portal/projects/${projectId}/approvals?per_page=100`, { headers: { Accept: "application/json" } });
-          expireSessionIfUnauthorized("portal", r.status, `/api/portal/projects/${projectId}/approvals?per_page=100`);
-          if (r.ok) { const b = await r.json(); setApprovals(b.data || []); }
+          void fetchApprovals(approvalQueryRef.current, false);
         }
         return;
       }
       const b = await res.json();
-      setApprovals((prev) => prev.map((a) => (a.id === approvalId ? b.data : a)));
+      // FIX-096: the response carries the batch's new status, so
+      // sibling requests in the same batch refresh their batch
+      // chip immediately instead of waiting for a reload; the
+      // refetch then reconciles counts/progress with the server.
+      setApprovals((prev) =>
+        prev.map((a) => {
+          if (a.id === approvalId) return b.data;
+          const batch = b.data?.delivery_batch;
+          if (batch && a.delivery_batch?.id === batch.id) {
+            return { ...a, delivery_batch: { ...a.delivery_batch, ...batch } };
+          }
+          return a;
+        }),
+      );
+      void fetchApprovals(approvalQueryRef.current, false);
       setResponseComments((prev) => { const next = { ...prev }; delete next[approvalId]; return next; });
     } catch {
       setApprovalFormErrors((prev) => ({ ...prev, [approvalId]: t("loadError") }));
@@ -427,7 +512,24 @@ function ProjectDetail({ projectId }: { projectId: string }) {
     return groups;
   }, [history, locale, td]);
 
-  if (isLoading || !session) return null;
+  if (isLoading || !session) {
+    // FIX-096 static frame: breadcrumb label anchors the page;
+    // project name/title are data, so the rest stays skeleton.
+    return (
+      <main className="mx-auto w-full min-w-0 max-w-7xl px-4 pb-14 pt-6 sm:px-6 lg:px-8" aria-busy="true">
+        <nav aria-label="breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm text-slate-500">
+          <Link href="/portal" className="shrink-0 transition-colors hover:text-slate-900">
+            {td("breadcrumbProjects")}
+          </Link>
+          <span aria-hidden>/</span>
+          <Skeleton className="h-4 w-40 max-w-full" />
+        </nav>
+        <div className="mt-4">
+          <DetailSkeleton staticBreadcrumb />
+        </div>
+      </main>
+    );
+  }
 
   const historyText = (e: HistoryEvent): string => {
     const d = e as Record<string, unknown>;
@@ -785,14 +887,21 @@ function ProjectDetail({ projectId }: { projectId: string }) {
             {tab === "approvals" && (
               <PortalCard className="p-5 sm:p-6">
                 <h2 className="text-lg font-semibold text-slate-900">{t("approvals")}</h2>
-                {approvals.length === 0 ? (
-                  <p className="mt-4 text-sm text-slate-500">{t("noApprovals")}</p>
-                ) : (
-                  <ul className="divide-y divide-slate-100">
-                    {sortApprovalsByDue(approvals).map((a) => (
-                      <li key={a.id} className="min-w-0 py-4 first:pt-3">
+                <ApprovalList
+                  surface="portal"
+                  items={approvals}
+                  serverCounts={approvalCounts}
+                  serverBatches={approvalBatches}
+                  hasMore={approvalHasMore}
+                  loadingMore={approvalLoadingMore}
+                  timeZone={session?.membership?.agency?.timezone}
+                  emptyLabel={t("noApprovals")}
+                  onQueryChange={(q) => void fetchApprovals(q, false)}
+                  onLoadMore={(q) => void fetchApprovals(q, true)}
+                  renderItem={(a, ctx) => (
+                      <li key={a.id} className="min-w-0 py-3.5">
                         <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <p className="min-w-0 max-w-full break-words text-sm font-semibold text-slate-900 sm:flex-1 sm:truncate">{a.title}</p>
+                          <p className="min-w-0 max-w-full break-words text-sm font-medium text-slate-900 sm:flex-1 sm:truncate">{a.title}</p>
                           <span className="flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:justify-end">
                             {a.file_version_number != null && (
                               <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-[var(--brand-tint)] px-2 py-0.5 text-xs font-semibold text-[var(--brand-ink)]">
@@ -810,9 +919,9 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                             <span className="truncate font-medium text-slate-700">{a.created_by.name}</span>
                           </p>
                         )}
-                        {a.description && <p className="mt-1 text-sm text-slate-500">{a.description}</p>}
+                        {a.description && <p className="mt-1 text-[13px] text-slate-500">{a.description}</p>}
                         <ApprovalDates approval={a} timeZone={session?.membership?.agency?.timezone} className="mt-1 text-xs tabular-nums text-slate-500" />
-                        <ApprovalBatchHistory approval={a} className="mt-1" />
+                        <ApprovalBatchHistory approval={a} className="mt-1" hideBatchChip={ctx.grouped} timeZone={session?.membership?.agency?.timezone} />
                         {a.status === "pending" && (
                           <div className="mt-3 space-y-2">
                             <textarea
@@ -865,9 +974,8 @@ function ProjectDetail({ projectId }: { projectId: string }) {
                           </div>
                         )}
                       </li>
-                    ))}
-                  </ul>
-                )}
+                  )}
+                />
               </PortalCard>
             )}
 

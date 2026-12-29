@@ -20,7 +20,6 @@ export default function DashboardPage() {
   const t = useTranslations("Analytics");
   const tLeads = useTranslations("Leads");
   const tProjects = useTranslations("Projects");
-  const c = useTranslations("Common");
 
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,9 +56,41 @@ export default function DashboardPage() {
   }, [session, t]);
 
   if (isLoading || !session) {
+    // FIX-096 static frame: greeting/agency are session data, so
+    // same-height bars anchor the header; HelpHint is static.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-2">
+              <Skeleton className="h-7 w-64 max-w-full" />
+              <HelpHint topic="dashboardMetrics" />
+            </div>
+            <Skeleton className="mt-1 h-5 w-48 max-w-full" />
+          </div>
+        </div>
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="rounded-card bg-card p-5 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+                <Skeleton className="mt-4 h-8 w-16" />
+                <Skeleton className="mt-2 h-3 w-28" />
+              </div>
+            ))}
+          </div>
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-40" />
+            <SkeletonTableCard rows={4} columns={4} />
+          </div>
+          <div className="space-y-3">
+            <Skeleton className="h-5 w-40" />
+            <SkeletonTableCard rows={4} columns={4} />
+          </div>
+        </div>
       </div>
     );
   }

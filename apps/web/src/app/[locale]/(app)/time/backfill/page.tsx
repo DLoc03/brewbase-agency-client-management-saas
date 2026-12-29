@@ -46,7 +46,6 @@ export default function BackfillPage() {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("Time");
-  const c = useTranslations("Common");
 
   const [rows, setRows] = useState<BackfillMissingEntry[]>([]);
   const [totals, setTotals] = useState<{ entries: number; minutes: number } | null>(null);
@@ -237,9 +236,79 @@ export default function BackfillPage() {
   };
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title, description, filter labels and
+    // stat labels render immediately (disabled, static options
+    // only); only the rows are a skeleton.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-semibold tracking-tight">{t("backfill.title")}</h1>
+            <HelpHint topic="backfillRates" />
+          </div>
+          <p className="text-sm text-muted-foreground">{t("backfill.subtitle")}</p>
+        </div>
+        <section className="rounded-card bg-card p-4 text-card-foreground shadow-soft sm:p-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            <Select value={filterMember} onValueChange={setFilterMember} disabled options={[{ value: "", label: t("filters.allMembers") }]} className="w-full" ariaLabel={t("fields.member")} />
+            <Select value={filterProject} onValueChange={setFilterProject} disabled options={[{ value: "", label: t("filters.allProjects") }]} className="w-full" ariaLabel={t("fields.project")} />
+            <Select value={filterTask} onValueChange={setFilterTask} disabled options={[{ value: "", label: t("filters.allTasks") }]} className="w-full" ariaLabel={t("fields.task")} />
+            <Select
+              value={filterStatus}
+              onValueChange={(v) => setFilterStatus(v as BackfillStatusFilter)}
+              disabled
+              options={[
+                { value: "missing", label: t("backfill.filters.statusMissing") },
+                { value: "has_snapshot", label: t("backfill.filters.statusHasSnapshot") },
+                { value: "all", label: t("backfill.filters.statusAll") },
+              ]}
+              className="w-full"
+              ariaLabel={t("fields.status")}
+            />
+            <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <span className="shrink-0">{t("filters.from")}</span>
+              <input type="date" value={filterFrom} disabled className="w-full min-w-0 flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <span className="shrink-0">{t("filters.to")}</span>
+              <input type="date" value={filterTo} disabled className="w-full min-w-0 flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm" />
+            </label>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {([
+              ["clock", t("backfill.stats.entries")],
+              ["chart-bar", t("backfill.stats.duration")],
+              ["check-square", t("backfill.stats.selected")],
+            ] as const).map(([icon, label]) => (
+              <div key={label} className="rounded-lg bg-muted/40 px-4 py-3">
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Icon name={icon} className="h-3.5 w-3.5" />
+                  {label}
+                </p>
+                <Skeleton className="mt-0.5 h-7 w-16" />
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[6%]", "w-[24%]", "w-[28%]", "w-[14%]", "w-[12%]", "w-[16%]"]} />
+          </div>
+          <div className="space-y-3 lg:hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} aria-hidden className="rounded-card bg-card p-4 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-2/3" />
+                  </div>
+                  <Skeleton className="h-8 w-16" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

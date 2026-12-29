@@ -116,9 +116,49 @@ export default function NotificationsPage() {
   };
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title, filter label and action render
+    // immediately (disabled); only the list is a skeleton.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{t("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={unreadOnly}
+                disabled
+                className="h-4 w-4 rounded border-border"
+              />
+              {t("unreadOnly")}
+            </label>
+            <button
+              type="button"
+              disabled
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-medium opacity-50"
+            >
+              <Icon name="check-square" className="h-4 w-4" />
+              {t("markAllRead")}
+            </button>
+          </div>
+        </div>
+        <div className="min-h-[320px]">
+          <div className="space-y-2">
+            {[...Array(perPage)].map((_, i) => (
+              <div
+                key={i}
+                aria-hidden
+                className="flex gap-3 rounded-card bg-card p-4 shadow-soft animate-pulse"
+              >
+                <div className="mt-1 h-2 w-2 shrink-0 rounded-full bg-secondary" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 bg-secondary rounded w-3/4" />
+                  <div className="h-3 bg-secondary rounded w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

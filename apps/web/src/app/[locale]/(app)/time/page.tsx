@@ -29,7 +29,6 @@ export default function TimePage() {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("Time");
-  const c = useTranslations("Common");
   const confirmAction = useConfirm();
 
   const [rows, setRows] = useState<TimeEntry[]>([]);
@@ -168,9 +167,97 @@ export default function TimePage() {
   };
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title, description, filter labels and
+    // totals labels render immediately (disabled, static options
+    // only); permission button and rows are skeletons in place.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="timeEntry" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <Skeleton className="h-10 w-full rounded-md sm:w-44" />
+            <button
+              type="button"
+              disabled
+              className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50 sm:w-auto"
+            >
+              <Icon name="clock" className="h-4 w-4" />
+              {t("actions.logTime")}
+            </button>
+          </div>
+        </div>
+        <section className="rounded-card bg-card p-4 text-card-foreground shadow-soft sm:p-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-7">
+            <Select value={filterProject} onValueChange={setFilterProject} disabled options={[{ value: "", label: t("filters.allProjects") }]} className="w-full" ariaLabel={t("fields.project")} />
+            <Select value={filterTask} onValueChange={setFilterTask} disabled options={[{ value: "", label: t("filters.allTasks") }]} className="w-full" ariaLabel={t("fields.task")} />
+            <Select value={filterMember} onValueChange={setFilterMember} disabled options={[{ value: "", label: t("filters.allMembers") }]} className="w-full" ariaLabel={t("fields.member")} />
+            <Select
+              value={filterType}
+              onValueChange={setFilterType}
+              disabled
+              options={[
+                { value: "", label: t("filters.allTypes") },
+                { value: "project", label: t("filters.projectOnly") },
+                { value: "internal", label: t("filters.internalOnly") },
+              ]}
+              className="w-full"
+              ariaLabel={t("fields.entryType")}
+            />
+            <Select
+              value={filterBillable}
+              onValueChange={setFilterBillable}
+              disabled
+              options={[
+                { value: "", label: t("filters.allBillable") },
+                { value: "true", label: t("filters.billableOnly") },
+                { value: "false", label: t("filters.nonBillableOnly") },
+              ]}
+              className="w-full"
+              ariaLabel={t("fields.billable")}
+            />
+            <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <span className="shrink-0">{t("filters.from")}</span>
+              <input type="date" value={filterFrom} disabled className="w-full min-w-0 flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm" />
+            </label>
+            <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+              <span className="shrink-0">{t("filters.to")}</span>
+              <input type="date" value={filterTo} disabled className="w-full min-w-0 flex-1 rounded-md border border-border bg-white px-3 py-2 text-sm" />
+            </label>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[t("totals.total"), t("totals.projectBillable"), t("totals.projectNonBillable"), t("totals.internal")].map((label) => (
+              <div key={label} className="rounded-lg bg-muted/40 px-4 py-3">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <Skeleton className="mt-1 h-7 w-20" />
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[22%]", "w-[24%]", "w-[20%]", "w-[12%]", "w-[14%]", "w-[8%]"]} />
+          </div>
+          <div className="space-y-3 lg:hidden">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} aria-hidden className="rounded-card bg-card p-4 shadow-soft">
+                <div className="flex items-center gap-3">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                  <Skeleton className="h-8 w-16" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

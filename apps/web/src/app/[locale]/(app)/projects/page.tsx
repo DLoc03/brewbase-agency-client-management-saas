@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { ActionMenu } from "@/components/ui/ActionMenu";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { DataTable, DataTableSkeleton } from "@/components/ui/DataTable";
-import { SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
+import { Skeleton, SkeletonCardGrid, useColdSkeleton } from "@/components/ui/Skeleton";
 import { Pagination } from "@/components/ui/Pagination";
 import { Forbidden, isForbiddenError } from "@/components/ui/Forbidden";
 import {
@@ -218,9 +218,63 @@ export default function ProjectsPage() {
   ).sort((a, b) => a.name.localeCompare(b.name));
 
   if (isLoading || !session) {
+    // FIX-096 static frame: title, description and filter labels
+    // render immediately (disabled, static options only); the
+    // permission-dependent create button and the list are
+    // same-geometry skeletons in place.
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <p className="text-sm text-muted-foreground">{c("loading")}</p>
+      <div className="space-y-6" aria-busy="true">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{t("title")}</h1>
+              <HelpHint topic="projectSetup" />
+            </div>
+            <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
+          </div>
+          <Skeleton className="h-10 w-40 rounded-md" />
+        </div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <input
+            type="search"
+            placeholder={t("filters.search")}
+            value={q}
+            disabled
+            className="w-full rounded-md border border-border bg-white px-3 py-2 text-sm sm:min-w-[180px] sm:flex-1"
+          />
+          <Select
+            value={status}
+            onValueChange={setStatus}
+            disabled
+            options={[
+              { value: "", label: `${t("filters.all")} ${t("filters.status")}` },
+              ...PROJECT_STATUSES.map((s) => ({ value: s, label: t(`statuses.${s}`) })),
+            ]}
+            className="w-full max-w-full sm:w-[190px]"
+          />
+          <Select
+            value={clientId}
+            onValueChange={setClientId}
+            disabled
+            options={[{ value: "", label: `${t("filters.all")} ${t("filters.client")}` }]}
+            className="w-full max-w-full sm:w-[190px]"
+          />
+          <Select
+            value={managerId}
+            onValueChange={setManagerId}
+            disabled
+            options={[{ value: "", label: `${t("filters.all")} ${t("filters.manager")}` }]}
+            className="w-full max-w-full sm:w-[190px]"
+          />
+        </div>
+        <div className="min-h-[320px]">
+          <div className="hidden lg:block">
+            <DataTableSkeleton columns={["w-[26%]", "w-[20%]", "w-[13%]", "w-[22%]", "w-[10%]", "w-[9%]"]} />
+          </div>
+          <div className="lg:hidden">
+            <SkeletonCardGrid variant="lg3" />
+          </div>
+        </div>
       </div>
     );
   }
